@@ -1,0 +1,9 @@
+{
+  "name": "citypulse-cloudflare-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "deploy": "cf deploy"
+  }
+}

@@ -1,3 +1,13 @@
+---
+title: CityPulse
+emoji: 🚦
+colorFrom: blue
+colorTo: green
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # CityPulse
 
 Explainable analytics for (1) **1-hour-ahead travel-time forecasting** on 13 Bangalore routes and
