@@ -6,6 +6,7 @@ explanations, risk-band mapping, and validated prediction calls.
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,8 @@ import pandas as pd
 
 from . import codebook, paths, predict
 from . import crash_data as cd
+
+_LOG = logging.getLogger(__name__)
 
 ARTIFACT_FILES = {
     "traffic_results": "traffic_results.json",
@@ -57,7 +60,8 @@ def load_csv(path: Path, parse_dates: tuple[str, ...] | None = None) -> pd.DataF
 def load_joblib(path: Path) -> dict[str, Any] | None:
     try:
         return joblib.load(path)
-    except (OSError, ValueError, TypeError, EOFError, KeyError, AttributeError, ModuleNotFoundError):
+    except (OSError, ValueError, TypeError, EOFError, KeyError, AttributeError, ModuleNotFoundError) as exc:
+        _LOG.warning("Failed to load joblib artifact %s: %s: %s", path, type(exc).__name__, exc)
         return None
 
 

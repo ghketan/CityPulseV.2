@@ -188,9 +188,135 @@ def _fbeta(y, p, beta):
     return (1 + beta**2) * pr * rc / (beta**2 * pr + rc)
 
 
+def _clamp_single_thread(obj) -> None:
+    """Recursively set n_jobs=1 on fitted sklearn estimators to avoid thread/RAM spikes on small containers."""
+    if hasattr(obj, "n_jobs"):
+        try:
+            obj.n_jobs = 1
+        except (AttributeError, TypeError):
+            pass
+    for attr in ("estimators_", "calibrated_classifiers_", "named_steps", "steps"):
+        child = getattr(obj, attr, None)
+        if isinstance(child, dict):
+            for v in child.values():
+                _clamp_single_thread(v)
+        elif isinstance(child, (list, tuple)):
+            for item in child:
+                _clamp_single_thread(item[1] if isinstance(item, tuple) and len(item) == 2 else item)
+    est = getattr(obj, "estimator", None)
+    if est is not None and est is not obj:
+        _clamp_single_thread(est)
+
+
+def refit_crash_bundle(csv_path=CRASH_CSV, out_dir=ARTIFACTS, force: bool = False) -> Path:
+    """Refit and save only `severity_model.joblib` natively using selected specs in `severity_results.json`.
+
+    Avoids cross-OS scikit-learn Cython tree pickle ABI mismatches (Windows LLP64 -> Linux LP64).
+    """
+    out_dir = Path(out_dir)
+    out_path = out_dir / "severity_model.joblib"
+    if not force and out_path.exists():
+        try:
+            existing = joblib.load(out_path)
+            if isinstance(existing, dict) and "fatal_model" in existing and "mode_model" in existing:
+                return out_path
+        except Exception:
+            pass
+
+    res = json.loads((out_dir / "severity_results.json").read_text(encoding="utf-8"))
+    raw = cd.load(csv_path)
+    d, _ = cd.prepare(raw)
+    train, _, _ = sv.time_split(d)
+    mode = res["target_mode"]
+    cats, nums = sv.feature_columns(d, "report_time")
+    Xtr = sv.design(train, cats, nums)
+    ytr = sv.encode_target(train["severity_code"], mode)
+
+    mode_sel = res["models"]["report_time"]["selected"]
+    mode_model = sv.make_model(mode_sel["model"], cats, nums, mode_sel["params"]).fit(Xtr, ytr)
+    _clamp_single_thread(mode_model)
+
+    bin_sel = res["fatal_risk"]["selected_binary_model"]
+    yb_tr_arr = np.asarray((train["severity_code"] == "1").astype(int), dtype=int)
+    cal = CalibratedClassifierCV(
+        sv.make_model(bin_sel["model"], cats, nums, bin_sel["params"]),
+        method="sigmoid",
+        cv=3,
+    ).fit(Xtr, yb_tr_arr)
+    _clamp_single_thread(cal)
+
+    thr = float(res["fatal_risk"]["alert_threshold_from_train_oof_f2"])
+    shap_bg = Xtr.sample(min(100, len(Xtr)), random_state=SEED)
+    class_names = ["Fatal", "Grievous", "Minor/none"] if mode == "3class" else ["Non-Fatal", "Fatal"]
+    joblib.dump({
+        "fatal_model": cal,
+        "mode_model": mode_model,
+        "class_names": class_names,
+        "cats": cats,
+        "nums": nums,
+        "mode": mode,
+        "threshold": thr,
+        "categories": {c: sorted(Xtr[c].unique().tolist()) for c in cats},
+        "shap_background": shap_bg,
+    }, out_path)
+    return out_path
+
+
+def _download_crash_csv(dest: Path) -> Path:
+    import urllib.request
+    from .fetch_data import SOURCES, ZENODO_CRASH_MD5, file_hash
+
+    url = SOURCES["Accdataset_hk_PS_BAEL_Combined.csv"]
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    last_err: Exception | None = None
+    for attempt in range(3):
+        try:
+            urllib.request.urlretrieve(url, dest)
+            if file_hash(dest, "md5") == ZENODO_CRASH_MD5:
+                return dest
+            raise ValueError("Downloaded crash CSV MD5 mismatch")
+        except Exception as exc:
+            last_err = exc
+            time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"Failed to download verified crash CSV after 3 attempts: {last_err}")
+
+
 if __name__ == "__main__":
-    path = sys.argv[1] if len(sys.argv) > 1 else CRASH_CSV
-    r = run(path)
-    print(json.dumps({"mode": r["target_mode"], "n_train": r["n_train"], "n_test": r["n_test"],
-                      "audit_unreviewed": r["audit"]["unreviewed_columns_need_owner_decision"],
-                      "time_holdout": {k: v["time_holdout"]["macro_f1"] for k, v in r["models"].items()}}, indent=1))
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Train crash severity models and hotspot artifacts.")
+    parser.add_argument("csv_path", nargs="?", default=str(CRASH_CSV), help="Path to crash CSV file")
+    parser.add_argument("--refit-only", action="store_true", help="Only refit severity_model.joblib if missing or unloadable")
+    parser.add_argument("--force", action="store_true", help="Force refit even if existing severity_model.joblib loads")
+    parser.add_argument("--download-if-missing", action="store_true", help="Download verified crash CSV to a temp file if missing")
+    args = parser.parse_args()
+
+    if args.refit_only:
+        out_path = ARTIFACTS / "severity_model.joblib"
+        if not args.force and out_path.exists():
+            try:
+                existing = joblib.load(out_path)
+                if isinstance(existing, dict) and "fatal_model" in existing and "mode_model" in existing:
+                    print(f"severity_model.joblib already loads cleanly: {out_path}")
+                    sys.exit(0)
+            except Exception as exc:
+                print(f"Existing severity_model.joblib failed to load ({type(exc).__name__}: {exc}); refitting natively...")
+
+        csv_p = Path(args.csv_path)
+        cleanup_tmp = False
+        if not csv_p.exists() and args.download_if_missing:
+            import tempfile
+            csv_p = Path(tempfile.gettempdir()) / "Accdataset_hk_PS_BAEL_Combined.csv"
+            _download_crash_csv(csv_p)
+            cleanup_tmp = True
+        try:
+            saved = refit_crash_bundle(csv_p, ARTIFACTS, force=True)
+            print(f"Refitted native crash bundle: {saved}")
+        finally:
+            if cleanup_tmp and csv_p.exists():
+                csv_p.unlink()
+    else:
+        r = run(args.csv_path)
+        print(json.dumps({"mode": r["target_mode"], "n_train": r["n_train"], "n_test": r["n_test"],
+                          "audit_unreviewed": r["audit"]["unreviewed_columns_need_owner_decision"],
+                          "time_holdout": {k: v["time_holdout"]["macro_f1"] for k, v in r["models"].items()}}, indent=1))
