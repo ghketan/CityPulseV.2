@@ -1,0 +1,1 @@
+"""CityPulse Streamlit frontend package."""
