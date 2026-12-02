@@ -3,9 +3,13 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
-
 from citypulse import predict
-from frontend.components import render_driver_chart, render_reliability_chart, unavailable
+
+from frontend.components import (
+    render_driver_chart,
+    render_reliability_chart,
+    unavailable,
+)
 from frontend.config import CORRIDOR_BOUNDS, DOW_LABELS
 from frontend.loaders import read_model
 

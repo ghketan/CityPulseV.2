@@ -21,7 +21,7 @@ def reliability_bins(y_true, p, bins: int = 5) -> list[dict]:
         return []
     edges = np.unique(np.quantile(p, np.linspace(0, 1, bins + 1)))
     if len(edges) < 2:
-        return [{"mean_predicted": float(p.mean()), "observed_rate": float(y_true.mean()), "n": int(len(p))}]
+        return [{"mean_predicted": float(p.mean()), "observed_rate": float(y_true.mean()), "n": len(p)}]
     idx = np.clip(np.digitize(p, edges[1:-1]), 0, len(edges) - 2)
     return [
         {
@@ -111,7 +111,7 @@ def _pipeline_shap_matrix(
                     bg_raw = bg_raw.toarray()
                 ex = shap.TreeExplainer(clf, data=bg_raw, model_output="probability")
                 sv = _extract_positive_class_shap(ex.shap_values(Xt_raw))
-            except Exception:
+            except (ValueError, TypeError, RuntimeError, AttributeError, AssertionError):
                 ex = shap.TreeExplainer(clf)
                 sv = _extract_positive_class_shap(ex.shap_values(Xt))
         else:

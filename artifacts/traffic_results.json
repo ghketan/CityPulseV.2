@@ -1,10 +1,11 @@
 {
   "task": "1-hour-ahead travel-time forecast (Google Maps estimates, Bangalore, 13 routes)",
   "horizon_hours": 1,
-  "served_model": "ensemble_l1",
+  "served_model": "lightgbm_l1_cat",
   "data_quality": {
     "clean_report": {
       "rows_in": 124468,
+      "dropped_invalid_timestamps": 0,
       "after_dedup": 124468,
       "after_positive_check": 124468,
       "dropped_implausible_speed": 1,
@@ -57,6 +58,15 @@
       "n_estimators": 600,
       "learning_rate": 0.03,
       "min_child_samples": 30
+    },
+    "lightgbm_l1_cat": {
+      "objective": "regression_l1",
+      "num_leaves": 63,
+      "n_estimators": 900,
+      "learning_rate": 0.025,
+      "min_child_samples": 25,
+      "reg_alpha": 0.5,
+      "reg_lambda": 2.0
     },
     "hist_gbm_l1": {
       "max_iter": 500,
@@ -201,6 +211,44 @@
           "mean_mae": 1.5018479958764643
         }
       ],
+      "lightgbm_l1_cat": [
+        {
+          "params": {
+            "objective": "regression_l1",
+            "num_leaves": 63,
+            "n_estimators": 600,
+            "learning_rate": 0.03,
+            "min_child_samples": 30,
+            "reg_alpha": 0.5,
+            "reg_lambda": 1.0
+          },
+          "fold_mae": [
+            1.3596523484590397,
+            1.418886196981124,
+            1.562059667909163,
+            1.594627710951102
+          ],
+          "mean_mae": 1.4838064810751073
+        },
+        {
+          "params": {
+            "objective": "regression_l1",
+            "num_leaves": 63,
+            "n_estimators": 900,
+            "learning_rate": 0.025,
+            "min_child_samples": 25,
+            "reg_alpha": 0.5,
+            "reg_lambda": 2.0
+          },
+          "fold_mae": [
+            1.3467383658861556,
+            1.4129354050505774,
+            1.5504465541271368,
+            1.5825553175234237
+          ],
+          "mean_mae": 1.4731689106468233
+        }
+      ],
       "hist_gbm_l1": [
         {
           "params": {
@@ -210,12 +258,12 @@
             "min_samples_leaf": 20
           },
           "fold_mae": [
-            1.4235526019069233,
-            1.486906226781805,
-            1.6375615889973836,
-            1.6714678032343722
+            1.4067862880453088,
+            1.4761246969792234,
+            1.6028811927352529,
+            1.6601496203975161
           ],
-          "mean_mae": 1.5548720552301212
+          "mean_mae": 1.5364854495393252
         },
         {
           "params": {
@@ -225,12 +273,12 @@
             "min_samples_leaf": 30
           },
           "fold_mae": [
-            1.39800676580044,
-            1.445493247060455,
-            1.602249440600215,
-            1.645484700121863
+            1.379922884296613,
+            1.4332922633818703,
+            1.5934623951265667,
+            1.6146219431221058
           ],
-          "mean_mae": 1.5228085383957433
+          "mean_mae": 1.5053248714817888
         }
       ],
       "ensemble_l1": [
@@ -243,12 +291,12 @@
             ]
           },
           "fold_mae": [
-            1.3659152983624931,
-            1.4233286533872038,
-            1.588425108577692,
-            1.6226142560758128
+            1.360294592472627,
+            1.4183181754468084,
+            1.5854704586597124,
+            1.6133094621540804
           ],
-          "mean_mae": 1.5000708291008003
+          "mean_mae": 1.494348172183307
         }
       ],
       "random_forest": [
@@ -256,8 +304,8 @@
           "params": {},
           "fold_mae": [
             1.3976246358883804,
-            1.4755636544489565,
-            1.622576621348666,
+            1.4755636544489568,
+            1.6225766213486663,
             1.636211679980806
           ],
           "mean_mae": 1.5329941479167024
@@ -400,7 +448,7 @@
       }
     },
     "random_forest": {
-      "mae": 1.5862489602318524,
+      "mae": 1.5862489602318526,
       "mae_ci95": [
         1.5095286032223003,
         1.6629753139752375
@@ -459,43 +507,63 @@
         ]
       }
     },
-    "hist_gbm_l1": {
-      "mae": 1.5848883993956862,
+    "lightgbm_l1_cat": {
+      "mae": 1.5261671302868398,
       "mae_ci95": [
-        1.5002783814114273,
-        1.6757820240612948
+        1.447707706509965,
+        1.609017693284655
       ],
-      "mae_diff_vs_ref": -1.3960084667669501,
+      "mae_diff_vs_ref": -1.4547297358757965,
       "mae_diff_ci95": [
-        -1.54061104468814,
-        -1.2481273483112405
+        -1.5976778344622768,
+        -1.3069892713903613
       ],
-      "rmse": 2.468258091949069,
+      "rmse": 2.3775452567894027,
       "congestion_class": {
-        "macro_f1": 0.8873084347618855,
+        "macro_f1": 0.8953587079727092,
         "macro_f1_ci95": [
-          0.8826081451917692,
-          0.8914451585721587
+          0.890688080278024,
+          0.8997079184031237
+        ]
+      }
+    },
+    "hist_gbm_l1": {
+      "mae": 1.555493469781129,
+      "mae_ci95": [
+        1.4739931883597377,
+        1.644362417600552
+      ],
+      "mae_diff_vs_ref": -1.4254033963815074,
+      "mae_diff_ci95": [
+        -1.5699162127636783,
+        -1.2782583264313983
+      ],
+      "rmse": 2.422613912474982,
+      "congestion_class": {
+        "macro_f1": 0.8909308104078724,
+        "macro_f1_ci95": [
+          0.8864875997265893,
+          0.8953373291850314
         ]
       }
     },
     "ensemble_l1": {
-      "mae": 1.559120544954738,
+      "mae": 1.5506418217425295,
       "mae_ci95": [
-        1.4776902252658004,
-        1.6485697782543307
+        1.4693779421983304,
+        1.6393611268847734
       ],
-      "mae_diff_vs_ref": -1.4217763212078982,
+      "mae_diff_vs_ref": -1.4302550444201065,
       "mae_diff_ci95": [
-        -1.5671134036011733,
-        -1.2714102907992926
+        -1.5755282262588592,
+        -1.2786247955627952
       ],
-      "rmse": 2.425823335988321,
+      "rmse": 2.412826206308399,
       "congestion_class": {
-        "macro_f1": 0.8916564192108188,
+        "macro_f1": 0.8919966018808405,
         "macro_f1_ci95": [
-          0.887033295723507,
-          0.8963607127818852
+          0.8873155464096281,
+          0.8968247331951751
         ]
       }
     }
@@ -532,28 +600,40 @@
         -0.4572350173509868
       ]
     },
-    "hist_gbm_l1": {
-      "mae": 1.5848883993956862,
+    "lightgbm_l1_cat": {
+      "mae": 1.5261671302868398,
       "mae_ci95": [
-        1.5002783814114273,
-        1.6757820240612948
+        1.447707706509965,
+        1.609017693284655
       ],
-      "mae_diff_vs_ref": -0.6664942717068707,
+      "mae_diff_vs_ref": -0.7252155408157174,
       "mae_diff_ci95": [
-        -0.9604771708676998,
-        -0.4312305657448914
+        -1.015784455239079,
+        -0.48837222200335656
+      ]
+    },
+    "hist_gbm_l1": {
+      "mae": 1.555493469781129,
+      "mae_ci95": [
+        1.4739931883597377,
+        1.644362417600552
+      ],
+      "mae_diff_vs_ref": -0.6958892013214278,
+      "mae_diff_ci95": [
+        -0.9904433064794795,
+        -0.4596979747660929
       ]
     },
     "ensemble_l1": {
-      "mae": 1.559120544954738,
+      "mae": 1.5506418217425295,
       "mae_ci95": [
-        1.4776902252658004,
-        1.6485697782543307
+        1.4693779421983304,
+        1.6393611268847734
       ],
-      "mae_diff_vs_ref": -0.692262126147819,
+      "mae_diff_vs_ref": -0.7007408493600275,
       "mae_diff_ci95": [
-        -0.9798011828532426,
-        -0.45940389143974086
+        -0.9876336556509965,
+        -0.4679464775452964
       ]
     },
     "ridge": {
@@ -569,44 +649,44 @@
       ]
     },
     "random_forest": {
-      "mae": 1.5862489602318524,
+      "mae": 1.5862489602318526,
       "mae_ci95": [
         1.5095286032223003,
         1.6629753139752375
       ],
       "mae_diff_vs_ref": -0.6651337108707046,
       "mae_diff_ci95": [
-        -0.9470288169269281,
+        -0.9470288169269283,
         -0.43222871143152297
       ]
     }
   },
   "interval_90pct": {
-    "lower_offset": -3.301623257443144,
-    "upper_offset": 4.50093408527392,
-    "empirical_coverage_on_test": 0.9039649102556704
+    "lower_offset": -3.2597748485177735,
+    "upper_offset": 4.3692574724904665,
+    "empirical_coverage_on_test": 0.9047728977895769
   },
   "shap_global_mean_abs": {
-    "dur_lag_0": 4.8337,
-    "dur_same_hour_last_week": 2.1986,
-    "dur_same_hour_yesterday": 1.5279,
-    "target_hour_cos": 1.2187,
-    "roll_mean_3": 0.4588,
-    "roll_mean_24": 0.4262,
-    "target_hour_sin": 0.3639,
-    "roll_mean_6": 0.1715,
-    "dur_lag_6": 0.1478,
-    "roll_std_6": 0.1424,
-    "dur_lag_24": 0.1366,
-    "distance": 0.1283,
-    "target_dow_sin": 0.1175,
-    "dur_lag_1": 0.0873,
-    "target_dow_cos": 0.0753,
-    "dur_lag_12": 0.0744,
-    "route_id": 0.0615,
-    "dur_lag_2": 0.0463,
-    "target_is_weekend": 0.0388,
-    "dur_lag_3": 0.0319
+    "dur_lag_0": 5.3615,
+    "dur_same_hour_last_week": 2.1313,
+    "dur_same_hour_yesterday": 1.5685,
+    "target_hour_cos": 1.1616,
+    "target_hour_sin": 0.3777,
+    "roll_mean_24": 0.3753,
+    "roll_mean_3": 0.3593,
+    "dur_lag_24": 0.2175,
+    "route_id": 0.1613,
+    "dur_lag_6": 0.1585,
+    "roll_std_6": 0.1383,
+    "target_dow_sin": 0.1287,
+    "distance": 0.0891,
+    "roll_mean_6": 0.0854,
+    "dur_lag_12": 0.071,
+    "dur_lag_1": 0.07,
+    "target_dow_cos": 0.0659,
+    "dur_lag_3": 0.053,
+    "dur_lag_2": 0.048,
+    "target_is_weekend": 0.0126
   },
   "congestion_class_edges": [
     1.3,
@@ -618,11 +698,11 @@
     "heavy": 0.4186529693541871
   },
   "notes": [
-    "Served model (ensemble_l1) was selected purely by rolling-origin CV MAE on dev before evaluating on the untouched final block.",
+    "Served model (lightgbm_l1_cat) was selected purely by rolling-origin CV MAE on dev before evaluating on the untouched final block.",
     "MAE intervals use a whole-day block bootstrap (autocorrelation-aware).",
     "Macro-F1 intervals resample rows independently, so they are TOO NARROW; treat them as lower bounds on uncertainty.",
     "Targets are Google Maps travel-time estimates in whole minutes, not road-sensor measurements.",
     "Class thresholds (delay index 1.3 and 1.7 vs per-route 10th-percentile duration) are a design choice, not a standard."
   ],
-  "runtime_seconds": 172.2
+  "runtime_seconds": 148.4
 }

@@ -1,11 +1,15 @@
 """Crash severity classification with a leakage-audited feature set, time-aware evaluation, calibration and SHAP."""
 from __future__ import annotations
 
+import lightgbm as lgb
 import numpy as np
 import pandas as pd
-import lightgbm as lgb
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier, VotingClassifier
+from sklearn.ensemble import (
+    HistGradientBoostingClassifier,
+    RandomForestClassifier,
+    VotingClassifier,
+)
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import RepeatedStratifiedKFold, cross_val_score
@@ -133,7 +137,7 @@ def select_model(kinds, cats, nums, X, y, n_splits=5, n_repeats=2):
     for kind in kinds:
         for params in GRID[kind]:
             sc = cross_val_score(make_model(kind, cats, nums, params), X, y, cv=cv, scoring="f1_macro")
-            board.append({"model": kind, "params": params, "cv_macro_f1_mean": float(sc.mean()), "cv_macro_f1_std": float(sc.std()), "cv_folds": int(len(sc))})
+            board.append({"model": kind, "params": params, "cv_macro_f1_mean": float(sc.mean()), "cv_macro_f1_std": float(sc.std()), "cv_folds": len(sc)})
     return sorted(board, key=lambda r: -r["cv_macro_f1_mean"])
 
 

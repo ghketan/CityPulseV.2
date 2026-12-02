@@ -37,6 +37,8 @@ def day_block_bootstrap(abs_err_by_model: dict, days, n_boot: int = 2000, ref: s
     rng = np.random.default_rng(SEED)
     days = np.asarray(days)
     uniq = np.unique(days)
+    if len(uniq) == 0:
+        return {}
     pos = {d: np.where(days == d)[0] for d in uniq}
     n_by_day = np.array([len(pos[d]) for d in uniq], dtype=float)
     sums = {m: np.array([e[pos[d]].sum() for d in uniq]) for m, e in abs_err_by_model.items()}
@@ -76,6 +78,8 @@ def bootstrap_metric(y_true, y_pred, fn, n_boot: int = 1000):
     rng = np.random.default_rng(SEED)
     y_true, y_pred = np.asarray(y_true), np.asarray(y_pred)
     n = len(y_true)
+    if n == 0:
+        return float("nan"), [float("nan"), float("nan")]
     vals = []
     for _ in range(n_boot):
         i = rng.integers(0, n, n)

@@ -26,6 +26,15 @@ def _corridor_name(km: float) -> str:
     return cd.SECTION_NAMES[1] if km > cd.SECTION_SPLIT_KM else cd.SECTION_NAMES[0]
 
 
+def _to_float(value, field_msg: str) -> float:
+    if value is True or value is False:
+        raise ValueError(f"{field_msg} (booleans are not allowed)")
+    try:
+        return float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(field_msg) from exc
+
+
 def forecast_traffic(
     bundle: dict,
     route_code: str,
@@ -42,26 +51,20 @@ def forecast_traffic(
         raise ValueError(f"unknown route {route_code!r}")
     if isinstance(durations, (str, bytes)) or not hasattr(durations, "__iter__"):
         raise ValueError("durations must be a sequence of numbers (minutes)")
-    try:
-        vals = [float(v) for v in durations]
-    except (TypeError, ValueError):
-        raise ValueError("durations must be numbers (minutes)")
+    vals = [_to_float(v, "durations must be numbers (minutes)") for v in durations]
     if not (2 <= len(vals) <= 400):
         raise ValueError("provide between 2 and 400 hourly durations")
     if any((not np.isfinite(v)) or v < 1 or v > 300 for v in vals):
         raise ValueError("each duration must be between 1 and 300 minutes")
-    try:
-        dist = float(distance_km)
-    except (TypeError, ValueError):
-        raise ValueError("distance_km must be a number")
+    dist = _to_float(distance_km, "distance_km must be a number")
     if not np.isfinite(dist) or not (0.5 <= dist <= 100.0):
         raise ValueError("distance must be between 0.5 and 100 km")
-    if last_hour is None or (isinstance(last_hour, str) and not last_hour.strip()):
-        raise ValueError("last_hour must be a valid timestamp")
+    if not isinstance(last_hour, (str, pd.Timestamp)) or (isinstance(last_hour, str) and not last_hour.strip()):
+        raise ValueError("last_hour must be a valid timestamp string or Timestamp")
     try:
         end = pd.Timestamp(last_hour).floor("h")
-    except (TypeError, ValueError):
-        raise ValueError(f"invalid timestamp {last_hour!r}")
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"invalid timestamp {last_hour!r}") from exc
     if pd.isna(end):
         raise ValueError(f"invalid timestamp {last_hour!r}")
 
@@ -93,7 +96,7 @@ def forecast_traffic(
 def predict_fatal_risk(bundle: dict, inputs: dict, top_drivers: int = 5) -> dict:
     """Score calibrated post-crash Fatal risk, return probabilities summing to 1, and local SHAP drivers."""
     if not isinstance(inputs, dict):
-        raise ValueError("inputs must be a dict")
+        raise TypeError("inputs must be a dict")
     cats, nums = bundle["cats"], bundle["nums"]
     row = {}
     for c in cats:
@@ -107,10 +110,7 @@ def predict_fatal_risk(bundle: dict, inputs: dict, top_drivers: int = 5) -> dict
     for c in nums:
         if c not in inputs or inputs[c] is None:
             raise ValueError(f"missing field {c}")
-        try:
-            x = float(inputs[c])
-        except (TypeError, ValueError):
-            raise ValueError(f"{c} must be a number")
+        x = _to_float(inputs[c], f"{c} must be a number")
         if not np.isfinite(x):
             raise ValueError(f"{c} must be a finite number")
         if c == "chainage_km":

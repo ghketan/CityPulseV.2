@@ -4,4 +4,6 @@ __pycache__/
 data/
 artifacts/*.joblib
 artifacts/*.csv
+artifacts/*.log
 .pytest_cache/
+.ruff_cache/

@@ -8,7 +8,6 @@ from pathlib import Path
 
 import joblib
 import numpy as np
-import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.dummy import DummyClassifier
 from sklearn.metrics import brier_score_loss, confusion_matrix
@@ -34,7 +33,7 @@ def run(csv_path=CRASH_CSV, out_dir=ARTIFACTS, save_model=True) -> dict:
     mode, test_counts = sv.choose_target_mode(test["severity_code"])
     res = {"prepare": prep, "audit": audit, "time_split": split_info, "target_mode": mode,
            "dropped_unknown_section_rows": dropped_unknown_sec,
-           "test_counts_3class": {k: int(v) for k, v in test_counts.items()}, "n_train": int(len(train)), "n_test": int(len(test))}
+           "test_counts_3class": {k: int(v) for k, v in test_counts.items()}, "n_train": len(train), "n_test": len(test)}
 
     out = {}
     for fset in ("report_time", "context_only"):
@@ -47,7 +46,7 @@ def run(csv_path=CRASH_CSV, out_dir=ARTIFACTS, save_model=True) -> dict:
         pred = model.predict(Xte)
         base = DummyClassifier(strategy="most_frequent").fit(Xtr, ytr).predict(Xte)
         labels = sorted(ytr.unique())
-        f1, f1ci = ev.bootstrap_metric(yte.to_numpy(), pred, lambda a, b: ev.macro_f1(a, b, labels=labels))
+        f1, f1ci = ev.bootstrap_metric(yte.to_numpy(), pred, lambda a, b, lbls=labels: ev.macro_f1(a, b, labels=lbls))
         fatal_idx = 0 if mode == "3class" else 1
         fatal_true = (yte.to_numpy() == fatal_idx)
         k = int(((pred == fatal_idx) & fatal_true).sum())
@@ -157,10 +156,10 @@ def run(csv_path=CRASH_CSV, out_dir=ARTIFACTS, save_model=True) -> dict:
         hot[name] = {
             "corridor_summary": hs.corridor_summary(g, bin_km=1.0),
             "segments": seg.head(15).to_dict("records"),
-            "n_segments": int(len(seg)),
+            "n_segments": len(seg),
             "stability": hs.stability(g),
             "fixed_1km_bins": {
-                "n_bins_min5_crashes": int(len(bins_all)),
+                "n_bins_min5_crashes": len(bins_all),
                 "top_by_count": bins_all.head(15).to_dict("records"),
                 "top_by_severe_low95_min10": bins_sev.head(15).to_dict("records"),
                 "severity_permutation_test": hs.severe_bin_permutation_test(g, bin_km=1.0, min_crashes=10, n_perm=1000, seed=SEED),

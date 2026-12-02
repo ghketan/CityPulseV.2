@@ -1,7 +1,6 @@
 import numpy as np
 import pandas as pd
 import pytest
-
 from citypulse import evaluation as ev
 from citypulse.splits import final_split, rolling_origin_folds
 from citypulse.traffic_data import clean, to_hourly
@@ -79,3 +78,12 @@ def test_block_bootstrap_detects_better_model_and_no_difference():
     res = ev.day_block_bootstrap({"persistence": base, "better": base - 1.0, "same": base.copy()}, days, n_boot=500)
     assert res["better"]["mae_diff_ci95"][1] < 0
     assert res["same"]["mae_diff_ci95"] == [0.0, 0.0]
+
+
+def test_build_features_rejects_invalid_horizon_and_empty_bootstraps_are_safe():
+    h = hourly_frame(50)
+    with pytest.raises(ValueError, match="horizon"):
+        build_features(h, horizon=25)
+    assert ev.day_block_bootstrap({"m": np.array([])}, np.array([])) == {}
+    pt, ci = ev.bootstrap_metric([], [], ev.mae)
+    assert np.isnan(pt) and all(np.isnan(x) for x in ci)

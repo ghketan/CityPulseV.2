@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
-
 from citypulse import predict
+
 from frontend.components import render_driver_chart, unavailable
 from frontend.loaders import parse_durations_input, read_csv_artifact, read_model
 

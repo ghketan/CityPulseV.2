@@ -8,13 +8,17 @@ import joblib
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
+from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyRegressor
-from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor, VotingRegressor
+from sklearn.ensemble import (
+    HistGradientBoostingRegressor,
+    RandomForestRegressor,
+    VotingRegressor,
+)
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
-from sklearn.compose import ColumnTransformer
 
 from . import evaluation as ev
 from . import explain
@@ -24,6 +28,7 @@ from .traffic_data import clean, data_quality_report, load_raw, load_routes, to_
 from .traffic_features import FEATURES, HORIZON, build_features
 
 NUMERIC = [f for f in FEATURES if f != "route_id"]
+ROUTE_CAT_IDX = [FEATURES.index("route_id")]
 
 
 def make_ridge(alpha):
@@ -41,13 +46,23 @@ def make_rf():
     )
 
 
-def make_lgb(num_leaves, n_estimators, objective="regression", learning_rate=0.05, min_child_samples=20):
+def make_lgb(
+    num_leaves,
+    n_estimators,
+    objective="regression",
+    learning_rate=0.05,
+    min_child_samples=20,
+    reg_alpha=0.0,
+    reg_lambda=0.0,
+):
     return lgb.LGBMRegressor(
         objective=objective,
         num_leaves=num_leaves,
         n_estimators=n_estimators,
         learning_rate=learning_rate,
         min_child_samples=min_child_samples,
+        reg_alpha=reg_alpha,
+        reg_lambda=reg_lambda,
         subsample=0.8,
         subsample_freq=1,
         colsample_bytree=0.8,
@@ -56,13 +71,15 @@ def make_lgb(num_leaves, n_estimators, objective="regression", learning_rate=0.0
     )
 
 
-def make_hgb_l1(max_iter, max_leaf_nodes, learning_rate=0.03, min_samples_leaf=30):
+def make_hgb_l1(max_iter, max_leaf_nodes, learning_rate=0.03, min_samples_leaf=30, l2_regularization=1.0):
     return HistGradientBoostingRegressor(
         loss="absolute_error",
         max_iter=max_iter,
         max_leaf_nodes=max_leaf_nodes,
         learning_rate=learning_rate,
         min_samples_leaf=min_samples_leaf,
+        l2_regularization=l2_regularization,
+        categorical_features=ROUTE_CAT_IDX,
         random_state=SEED,
     )
 
@@ -107,6 +124,10 @@ def fit_predict(name, params, train, test):
         m = make_hgb_l1(**params)
     elif name == "ensemble_l1":
         m = make_ensemble_l1(**params)
+    elif name == "lightgbm_l1_cat":
+        m = make_lgb(**params)
+        m.fit(X, y, categorical_feature=["route_id"])
+        return m, m.predict(test[FEATURES])
     else:
         m = make_lgb(**params)
     m.fit(X, y)
@@ -133,6 +154,12 @@ def main():
             {"objective": "regression_l1", "num_leaves": 31, "n_estimators": 400, "learning_rate": 0.05, "min_child_samples": 20},
             {"objective": "regression_l1", "num_leaves": 63, "n_estimators": 600, "learning_rate": 0.03, "min_child_samples": 30},
         ],
+        "lightgbm_l1_cat": [
+            {"objective": "regression_l1", "num_leaves": 63, "n_estimators": 600, "learning_rate": 0.03,
+             "min_child_samples": 30, "reg_alpha": 0.5, "reg_lambda": 1.0},
+            {"objective": "regression_l1", "num_leaves": 63, "n_estimators": 900, "learning_rate": 0.025,
+             "min_child_samples": 25, "reg_alpha": 0.5, "reg_lambda": 2.0},
+        ],
         "hist_gbm_l1": [
             {"max_iter": 300, "max_leaf_nodes": 31, "learning_rate": 0.05, "min_samples_leaf": 20},
             {"max_iter": 500, "max_leaf_nodes": 63, "learning_rate": 0.03, "min_samples_leaf": 30},
@@ -155,7 +182,7 @@ def main():
     best = {n: min(s, key=lambda r: r["mean_mae"])["params"] for n, s in cv.items()}
     best_cv_mae = {n: min(s, key=lambda r: r["mean_mae"])["mean_mae"] for n, s in cv.items()}
     # Programmatically choose the best fast-TreeSHAP model from dev CV (never peeking at test)
-    served_name = min(("lightgbm", "lightgbm_l1", "hist_gbm_l1", "ensemble_l1"), key=lambda n: best_cv_mae[n])
+    served_name = min(("lightgbm", "lightgbm_l1", "lightgbm_l1_cat", "hist_gbm_l1", "ensemble_l1"), key=lambda n: best_cv_mae[n])
 
     # baselines per fold for context
     base_cv = {}
@@ -168,7 +195,7 @@ def main():
     # ---- final fit on all dev; evaluate ONCE on the untouched final block ----
     preds = baseline_predictions(dev, test)
     models = {}
-    for name in ("ridge", "random_forest", "lightgbm", "lightgbm_l1", "hist_gbm_l1", "ensemble_l1"):
+    for name in ("ridge", "random_forest", "lightgbm", "lightgbm_l1", "lightgbm_l1_cat", "hist_gbm_l1", "ensemble_l1"):
         m, p = fit_predict(name, best[name], dev, test)
         preds[name] = p
         models[name] = m
@@ -177,7 +204,7 @@ def main():
     days = test["target_time"].dt.date.astype(str).to_numpy()
     boot = ev.day_block_bootstrap(abs_err, days, ref="persistence")
     boot_vs_typ = ev.day_block_bootstrap(
-        {k: abs_err[k] for k in ("typical_by_hour", "lightgbm", "lightgbm_l1", "hist_gbm_l1", "ensemble_l1", "ridge", "random_forest")},
+        {k: abs_err[k] for k in ("typical_by_hour", "lightgbm", "lightgbm_l1", "lightgbm_l1_cat", "hist_gbm_l1", "ensemble_l1", "ridge", "random_forest")},
         days,
         ref="typical_by_hour",
     )
@@ -212,7 +239,7 @@ def main():
         "horizon_hours": HORIZON,
         "served_model": served_name,
         "data_quality": quality,
-        "split": {"final_test_start_exclusive": str(test_start), "n_dev": int(len(dev)), "n_test": int(len(test)),
+        "split": {"final_test_start_exclusive": str(test_start), "n_dev": len(dev), "n_test": len(test),
                   "rolling_folds": [{"test_start": str(s), "test_end": str(e)} for _, _, s, e in folds]},
         "selected_params": best,
         "rolling_origin_cv": {"models": cv, "baselines": base_cv},
@@ -237,7 +264,7 @@ def main():
                  "interval": [float(q_lo), float(q_hi)], "routes": sorted(hourly["route_code"].unique()),
                  "horizon": HORIZON}, ARTIFACTS / "traffic_model.joblib")
     out = test[["route_code", "origin", "target_time", "target"]].copy()
-    for m in ("persistence", "typical_by_hour", "lightgbm", "lightgbm_l1", "hist_gbm_l1", "ensemble_l1"):
+    for m in ("persistence", "typical_by_hour", "lightgbm", "lightgbm_l1", "lightgbm_l1_cat", "hist_gbm_l1", "ensemble_l1"):
         out[m] = preds[m]
     out["served"] = preds[served_name]
     out.to_csv(ARTIFACTS / "traffic_test_predictions.csv", index=False)

@@ -1,8 +1,8 @@
 from pathlib import Path
 
 import pytest
-
 from citypulse.paths import ARTIFACTS
+
 from frontend.loaders import parse_durations_input
 
 streamlit_testing = pytest.importorskip("streamlit.testing.v1")
@@ -35,6 +35,7 @@ def test_parse_durations_input_handles_valid_trailing_and_invalid():
 
 def test_loaders_invalidate_cache_when_artifact_changes(tmp_path, monkeypatch):
     import json
+
     from frontend import loaders
 
     monkeypatch.setattr(loaders, "ARTIFACTS", tmp_path)

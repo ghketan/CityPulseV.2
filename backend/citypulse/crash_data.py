@@ -86,7 +86,7 @@ def prepare(df: pd.DataFrame):
     d = df.copy()
     d["date"], n_bad_year = _parse_dates(d["Date"])
     report = {
-        "rows": int(len(d)),
+        "rows": len(d),
         "date_parse_rate": float(d["date"].notna().mean()),
         "dates_out_of_range_nulled": n_bad_year,
     }
@@ -103,7 +103,7 @@ def prepare(df: pd.DataFrame):
     d["dow"] = d["date"].dt.day_of_week
     d["severity_code"] = d[TARGET].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
     d = d[d["severity_code"].isin(SEVERITY_NAMES)].copy()
-    report["rows_with_valid_severity"] = int(len(d))
+    report["rows_with_valid_severity"] = len(d)
     report["rows_with_valid_date"] = int(d["date"].notna().sum())
     return d, report
 

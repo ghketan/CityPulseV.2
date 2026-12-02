@@ -17,22 +17,28 @@ def load_raw(path=TRAFFIC_CSV) -> pd.DataFrame:
     missing = [c for c in REQUIRED if c not in df.columns]
     if missing:
         raise ValueError(f"traffic file is missing columns: {missing}")
-    df["ts"] = pd.to_datetime(df["date"] + " " + df["time"])
+    df["ts"] = pd.to_datetime(df["date"].astype(str) + " " + df["time"].astype(str), errors="coerce")
     return df.sort_values(["route_code", "ts"]).reset_index(drop=True)
 
 
 def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
-    """Remove duplicates and implausible rows; return the cleaned frame and a count report."""
-    report = {"rows_in": int(len(df))}
+    """Remove invalid timestamps, duplicates, and implausible rows; return cleaned frame and count report."""
+    report = {"rows_in": len(df)}
+    df = df.copy()
+    bad_ts = df["ts"].isna()
+    report["dropped_invalid_timestamps"] = int(bad_ts.sum())
+    df = df[~bad_ts]
+    df["duration"] = pd.to_numeric(df["duration"], errors="coerce")
+    df["distance"] = pd.to_numeric(df["distance"], errors="coerce")
     df = df.drop_duplicates(["route_code", "ts"])
-    report["after_dedup"] = int(len(df))
+    report["after_dedup"] = len(df)
     df = df[(df["duration"] > 0) & (df["distance"] > 0)].copy()
-    report["after_positive_check"] = int(len(df))
+    report["after_positive_check"] = len(df)
     df["speed_kmh"] = df["distance"] / df["duration"] * 60.0
     bad = df["speed_kmh"] > MAX_PLAUSIBLE_KMH
     report["dropped_implausible_speed"] = int(bad.sum())
     df = df[~bad].copy()
-    report["rows_out"] = int(len(df))
+    report["rows_out"] = len(df)
     return df, report
 
 
@@ -70,7 +76,7 @@ def data_quality_report(raw: pd.DataFrame, hourly: pd.DataFrame, clean_report: d
         "median_gap_minutes": float(gaps.median()),
         "gaps_over_6h": int((gaps > 360).sum()),
         "longest_gap_hours": float(gaps.max() / 60),
-        "hourly_grid_rows": int(len(hourly)),
+        "hourly_grid_rows": len(hourly),
         "hourly_missing_share": float(hourly["duration"].isna().mean()),
         "weather_missing_share": float(raw["temp"].isna().mean()) if "temp" in raw else None,
     }

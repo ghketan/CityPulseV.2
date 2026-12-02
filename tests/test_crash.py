@@ -3,7 +3,6 @@ import json
 import numpy as np
 import pandas as pd
 import pytest
-
 from citypulse import crash_data as cd
 from citypulse import hotspots as hs
 from citypulse import severity as sv
@@ -65,7 +64,7 @@ def test_audit_flags_unreviewed_column(prepared):
 
 def test_time_split_uses_latest_year_per_section(prepared):
     _, _, d, _ = prepared
-    train, test, info = sv.time_split(d)
+    train, test, _info = sv.time_split(d)
     for s, g in d.groupby("section"):
         last = g["year"].max()
         assert (test[test["section"] == s]["year"] == last).all()

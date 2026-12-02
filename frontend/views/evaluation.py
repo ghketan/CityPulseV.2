@@ -4,7 +4,11 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from frontend.components import render_confusion_matrix, render_reliability_chart, unavailable
+from frontend.components import (
+    render_confusion_matrix,
+    render_reliability_chart,
+    unavailable,
+)
 
 
 def render(traffic: dict | None, crash: dict | None) -> None:

@@ -18,7 +18,7 @@ EARTH_RADIUS_KM = 6371.0088
 def corridor_summary(d: pd.DataFrame, bin_km: float = 1.0) -> dict:
     """Full-corridor baseline counts and severe share (Fatal + Grievous) with Wilson 95% CI."""
     sub = d.dropna(subset=["chainage_km"])
-    n = int(len(sub))
+    n = len(sub)
     k = int(sub["severity_code"].isin(SEVERE_CODES).sum())
     lo, hi = wilson_interval(k, n)
     bins = np.floor(sub["chainage_km"] / bin_km).astype(int) if n else pd.Series(dtype=int)
@@ -45,7 +45,7 @@ def find_segments(d: pd.DataFrame, eps_km: float = 0.5, min_samples: int = 5) ->
     rows = []
     for c, g in sub[sub["cluster"] >= 0].groupby("cluster"):
         k = int(g["severity_code"].isin(SEVERE_CODES).sum())
-        n = int(len(g))
+        n = len(g)
         lo, _ = wilson_interval(k, n)
         s0, s1 = float(g["chainage_km"].min()), float(g["chainage_km"].max())
         rows.append({"start_km": s0, "end_km": s1, "length_km": round(s1 - s0, 2),
@@ -67,7 +67,7 @@ def find_fixed_bins(d: pd.DataFrame, bin_km: float = 1.0, min_crashes: int = 5) 
     sub["bin_idx"] = np.floor(sub["chainage_km"] / bin_km).astype(int)
     rows = []
     for b, g in sub.groupby("bin_idx"):
-        n = int(len(g))
+        n = len(g)
         if n < min_crashes:
             continue
         k = int(g["severity_code"].isin(SEVERE_CODES).sum())
@@ -105,14 +105,14 @@ def bin_stability(d: pd.DataFrame, bin_km: float = 1.0, top_k: int = 10, min_tra
         if len(later) == 0:
             continue
         top_bins = prior["bin_idx"].value_counts().head(top_k).index
-        k_used = int(len(top_bins))
+        k_used = len(top_bins)
         cap = float(later["bin_idx"].isin(top_bins).mean())
         rand = float(min(1.0, k_used / n_active))
         out.append({
             "test_year": int(y),
             "top_bins": k_used,
             "active_corridor_bins": n_active,
-            "later_crashes": int(len(later)),
+            "later_crashes": len(later),
             "captured_share": cap,
             "random_expected_share": rand,
             "lift_over_random": (cap / rand if rand > 0 else None),
@@ -212,7 +212,7 @@ def stability(d: pd.DataFrame, eps_km: float = 0.5, min_samples: int = 5, min_tr
         seg = find_segments(prior, eps_km, min_samples)
         later = d[d["year"] == y]
         if len(seg) == 0 or len(later) == 0:
-            out.append({"test_year": int(y), "segments": 0, "later_crashes": int(len(later)), "captured_share": 0.0, "random_expected_share": 0.0})
+            out.append({"test_year": int(y), "segments": 0, "later_crashes": len(later), "captured_share": 0.0, "random_expected_share": 0.0})
             continue
         inside = np.zeros(len(later), dtype=bool)
         intervals = []
@@ -221,7 +221,7 @@ def stability(d: pd.DataFrame, eps_km: float = 0.5, min_samples: int = 5, min_tr
             inside |= (later["chainage_km"].to_numpy() >= lo_i) & (later["chainage_km"].to_numpy() <= hi_i)
             intervals.append((lo_i, hi_i))
         covered = _merged_coverage_km(intervals, min_km, max_km)
-        out.append({"test_year": int(y), "segments": int(len(seg)), "later_crashes": int(len(later)),
+        out.append({"test_year": int(y), "segments": len(seg), "later_crashes": len(later),
                     "captured_share": float(inside.mean()), "random_expected_share": float(min(1.0, covered / span)),
                     "covered_km": round(covered, 3)})
     return out
@@ -240,5 +240,5 @@ def find_geo_hotspots(d: pd.DataFrame, lat_col: str, lon_col: str, eps_km: float
     rows = []
     for c, h in g[g["cluster"] >= 0].groupby("cluster"):
         k = int(h["severity_code"].isin(SEVERE_CODES).sum())
-        rows.append({"lat": float(h[lat_col].mean()), "lon": float(h[lon_col].mean()), "crashes": int(len(h)), "severe": k})
+        rows.append({"lat": float(h[lat_col].mean()), "lon": float(h[lon_col].mean()), "crashes": len(h), "severe": k})
     return pd.DataFrame(rows).sort_values("crashes", ascending=False).reset_index(drop=True)

@@ -20,6 +20,8 @@ FEATURES = (
 
 
 def build_features(hourly: pd.DataFrame, horizon: int = HORIZON, require_target: bool = True) -> pd.DataFrame:
+    if not isinstance(horizon, int) or isinstance(horizon, bool) or not (1 <= horizon <= 24):
+        raise ValueError("horizon must be an integer between 1 and 24 hours")
     routes = sorted(hourly["route_code"].unique())
     route_id = {r: i for i, r in enumerate(routes)}
     frames = []

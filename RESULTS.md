@@ -5,41 +5,47 @@ Environment: Python 3.12 (3.12.3 for traffic run, 3.12.10 for crash & clean-clon
 ## Executed checks
 | Check | Command | Observed | Limit |
 |---|---|---|---|
-| Unit/integration tests (with real artifacts) | `PYTHONPATH=src;tests python -m pytest tests -q` | **28 passed, 0 failed, 0 skipped** (92.0 s) | Synthetic crash fixture tests plus real-data parsing, 1-km bin, and permutation tests; app tests render all 5 pages with real traffic + crash artifacts without exceptions (do not verify visual layout) |
-| Clean-clone tests (no `artifacts/`, no `data/`) | Fresh copy of `src/`, `tests/`, `app/`, `README.md`, `requirements.txt`; `pytest tests -q` | **22 passed, 6 skipped, 0 failed** (95.5 s) | Same machine / venv; the 6 skips are the traffic-forecast prediction tests waiting on `artifacts/traffic_model.joblib`; app pages render unavailable states cleanly |
+| Lint check (Ruff) | `ruff check backend frontend tests` | **`All checks passed!` (0 errors)** | Static checks only |
+| Unit/integration tests (with real artifacts) | `.\.venv\Scripts\python.exe -m pytest -q` (`pytest.ini` sets `pythonpath = . backend tests`) | **64 passed, 0 failed, 0 skipped** (`137.9 s`) | Covers leakage/shift tests, `time_split` unknown-section exclusion, overlapping DBSCAN buffer merge, calibrated SHAP across 5 model families, traffic & crash validation, cache invalidation, and all 5 modular `frontend/` views + UI button clicks |
+| Clean-clone tests (no `artifacts/`, no `data/`) | Earlier fresh copy check (before modular refactor) | 22 passed, 6 skipped, 0 failed | Needs re-run after modular `backend/`/`frontend/` refactor |
 | Leakage test detects a leak | Injected `shift(-2)` into a rolling feature | `test_features_use_only_past_data` **failed** as it should; restored code, passes | One injected fault only |
-| Traffic training | `python -m citypulse.train_traffic` | exit 0, ~199 s; run twice, **identical results** | Same machine |
-| Crash training (real Zenodo CSV) | `python -m citypulse.train_crash` | exit 0; writes `artifacts/severity_results.json`, `severity_model.joblib`, `hotspots_{nh9,nh2}.csv`, `hotspots_bins_{nh9,nh2}.csv` | Historical data (2013–2018); two highway sections only |
+| Traffic training | `.\.venv\Scripts\python.exe -m citypulse.train_traffic` | exit 0, `148.4 s`; CV selects **`lightgbm_l1_cat`** | Same machine |
+| Crash training (real Zenodo CSV) | `.\.venv\Scripts\python.exe -m citypulse.train_crash` | exit 0; writes `artifacts/severity_results.json`, `severity_model.joblib`, `hotspots_{nh9,nh2}.csv`, `hotspots_bins_{nh9,nh2}.csv`; CV selects **`voting_ensemble`** for binary Fatal-risk | Historical data (2013–2018); two highway sections only |
 | Data integrity | sha256 in `data/raw/CHECKSUMS.sha256` + Zenodo md5 `df9dba0e687504a4f00082e35c89f8a2` | verified | |
 
 ## REQ-001 Forecast (DONE on real data; horizon changed to 1 hour)
 Reason for the change: median reading gap is 60 min; the 20-min rate exists only from Dec 2026 (~1,250 rows).
 Final untouched block: last 56 days (target times after 2026-10-07 10:00), n = 17,327 forecasts, 13 routes. Features use only data up to the forecast time.
 
-| Model | MAE, minutes (95% CI, day-block bootstrap) | Macro-F1, 3 congestion classes |
-|---|---|---|
-| Dummy (training mean) | 9.21 (8.93 to 9.49) | 0.305 |
-| Persistence | 2.98 (2.79 to 3.16) | 0.766 |
-| Same hour last week | 3.01 (2.63 to 3.44) | 0.797 |
-| Typical by route/weekday/hour | 2.25 (2.00 to 2.53) | 0.846 |
-| Ridge | 1.91 (1.82 to 2.01) | 0.862 |
-| Random forest | 1.59 (1.51 to 1.67) | 0.890 |
-| **LightGBM (served)** | **1.59 (1.51 to 1.66)** | **0.890** |
+| Model | MAE, minutes (95% CI, day-block bootstrap) | RMSE (min) | Macro-F1, 3 congestion classes |
+|---|---|---|---|
+| Dummy (training mean) | 9.211 (8.933 to 9.493) | 11.523 | 0.305 |
+| Same hour last week | 3.014 (2.627 to 3.436) | 5.128 | 0.797 |
+| Persistence | 2.981 (2.791 to 3.160) | 4.206 | 0.766 |
+| Typical by route/weekday/hour | 2.251 (1.997 to 2.534) | 3.601 | 0.846 |
+| Ridge | 1.911 (1.817 to 2.011) | 2.836 | 0.862 |
+| Random forest (median-imputed) | 1.586 (1.510 to 1.663) | 2.443 | 0.889 |
+| LightGBM (L2) | 1.586 (1.513 to 1.660) | 2.396 | 0.890 |
+| LightGBM (L1) | 1.558 (1.476 to 1.646) | 2.424 | 0.892 |
+| HistGBM (L1, native-cat route) | 1.555 (1.474 to 1.644) | 2.423 | 0.891 |
+| Ensemble L1 (`VotingRegressor`) | 1.551 (1.469 to 1.639) | 2.413 | 0.892 |
+| **`lightgbm_l1_cat` (served, L1 + native-cat `route_id`)** | **1.526 (1.448 to 1.609)** | **2.378** | **0.895** |
 
-LightGBM vs persistence: -1.39 min (95% CI -1.54 to -1.24). LightGBM vs typical-by-hour: -0.67 min (95% CI -0.95 to -0.43). Both intervals exclude zero. Random Forest ties LightGBM on MAE (1.59 min) and macro-F1 (0.890), differing only slightly in RMSE (2.44 vs 2.40 min); LightGBM is served for practical reasons (smaller serialized model, faster inference, native TreeSHAP), not because it is clearly better.
-Rolling-origin validation (4 folds of 28 days before the final block) agrees: LightGBM 1.52 vs persistence 3.04 vs typical 2.23 mean MAE.
+`lightgbm_l1_cat` vs persistence: **`-1.455 min`** (95% CI `-1.598` to `-1.307`). `lightgbm_l1_cat` vs typical-by-hour: **`-0.725 min`** (95% CI `-1.016` to `-0.488`). Both intervals exclude zero.
+Rolling-origin validation (4 folds of 28 days inside `dev`, untouched final block) agrees and programmatically selected `lightgbm_l1_cat`: **`1.473`** vs `ensemble_l1` `1.494` vs `lightgbm_l1` `1.502` vs `hist_gbm_l1` `1.505` vs L2 `lightgbm` `1.522` vs `random_forest` `1.533` vs `typical_by_hour` `2.234` vs `persistence` `3.038` mean MAE.
 Limits: targets are whole-minute Google estimates; one city; macro-F1 intervals are row-bootstrap and too narrow; class shares in the final block are 35% / 23% / 42% (free / moderate / heavy).
-90% interval from a validation fold: -3.5 to +4.2 min; empirical coverage on the final block 90.0%.
+90% interval from a validation fold: `-3.26` to `+4.37 min`; empirical coverage on the final block **`90.5%`**.
 
 ## REQ-004 Explainability and calibration
-- **Traffic**: global SHAP (mean |impact| on the served LightGBM) is in `artifacts/traffic_results.json`; current duration dominates, followed by the same hour yesterday and last week.
-- **Crash Fatal-risk calibration, screening rule & SHAP (real data, binary Fatal vs rest; post-crash triage framing; n_train = 2,248 with 183 Fatal; n_test = 1,004 with 91 Fatal = 9.1% prevalence)**:
-  - **Brier score (slightly better than baseline)**: uncalibrated `0.1185` → sigmoid-calibrated **`0.0794`** (95% row-bootstrap CI `0.0656` to `0.0930`) vs constant-prevalence baseline `0.0825`. Paired difference (calibrated − baseline) is **`-0.0031`** (95% row-bootstrap CI **`-0.0047` to `-0.0016`**). The margin over constant prevalence is small (and row-bootstrap CIs are too narrow because crashes cluster by place and time); the stronger calibration evidence is the **monotonically rising reliability quintiles** (200–201 test crashes per bin): predicted `4.8% / 5.9% / 7.0% / 8.7% / 13.0%` vs observed `3.5% / 5.5% / 7.5% / 10.4% / 18.4%`.
-  - **Fatal screening alert rule** (calibrated F2 threshold `0.0757`, tuned on calibrated out-of-fold train predictions):
-    - Recall: **58/91 = 63.7%** (Wilson 95% CI **53.5%–72.9%**).
-    - Precision: **58/407 = 14.3%** (Wilson 95% CI **11.2%–18.0%**), flagging **40.5%** of all test crashes (**1.57× lift** over the 9.1% random baseline).
+- **Traffic**: global and per-prediction SHAP (`backend/citypulse/explain.py`) on the served `lightgbm_l1_cat` model; `dur_lag_0` (`5.36 min`), `dur_same_hour_last_week` (`2.13 min`), and `dur_same_hour_yesterday` (`1.57 min`) lead global importance.
+- **Crash Fatal-risk calibration, screening rule & SHAP (real data, binary Fatal vs rest; post-crash triage framing; `n_train = 2,244` with `181` Fatal after excluding 4 unknown-section rows from split; `n_test = 1,004` with `91` Fatal = 9.1% prevalence)**:
+  - **Selected binary model (repeated stratified CV on `train`)**: **`voting_ensemble`** (`VotingClassifier` soft-voting **Random Forest + native-categorical HistGBM + LightGBM**, train CV macro-F1 `0.591` vs `hist_gbm` `0.584` and `random_forest` `0.580`).
+  - **Brier score**: uncalibrated `0.1218` → sigmoid-calibrated **`0.0793`** (95% row-bootstrap CI `0.0654` to `0.0930`) vs constant-prevalence baseline `0.0825`. Paired difference (calibrated − baseline) is **`-0.0032`** (95% row-bootstrap CI **`-0.0050` to `-0.0017`**).
+  - **Fatal screening alert rule** (calibrated F2 threshold `0.0770`, tuned on calibrated out-of-fold train predictions):
+    - Recall: **59/91 = `64.8%`** (Wilson 95% CI **`54.6%–73.9%`**).
+    - Precision: **59/351 = `16.8%`** (Wilson 95% CI **`13.3%–21.1%`**), flagging **`35.0%`** of test crashes (**`1.85×` lift** over the 9.1% random baseline).
     - Interpretation: useful only as a **post-crash triage screening aid** to prioritize emergency response, not as a standalone predictor of fatality.
-  - **Global SHAP (post-crash report features)** (`shap_global_mean_abs_fatal_risk` in `artifacts/severity_results.json`): `Nature_of_Accident_B1` (`0.0934`), `chainage_km` (`0.0488`), `Vehicle_Type_Involved_J_V1` (`0.0441`), `hour` (`0.0317`), `month` (`0.0238`). Because `Nature_of_Accident_B1` and vehicle types are only known after a crash is reported, this aligns with post-crash triage rather than crash prevention.
+  - **Global & local SHAP (probability-space TreeSHAP on the served calibrated `voting_ensemble`)**: `Nature_of_Accident_B1` (`0.0634`), `chainage_km` (`0.0249`), `Vehicle_Type_Involved_J_V1` (`0.0226`), `month` (`0.0213`), `Road_Condition_F` (`0.0173`).
 
 ## REQ-005 Region selector
 Traffic route selector (13 Bangalore routes) and highway-section selector (NH-9 Pune-Solapur, NH-2 Barwa-Adda-Panagarh): both implemented and render-tested on real artifacts.

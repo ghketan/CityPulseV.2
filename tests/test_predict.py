@@ -1,11 +1,10 @@
 import joblib
 import pytest
-from sklearn.calibration import CalibratedClassifierCV
-
 from citypulse import crash_data as cd
 from citypulse import predict
 from citypulse import severity as sv
 from citypulse.paths import ARTIFACTS
+from sklearn.calibration import CalibratedClassifierCV
 from synthetic_crash import make_synthetic_crash
 
 needs_traffic_model = pytest.mark.skipif(
@@ -73,19 +72,22 @@ def test_forecast_returns_sensible_output_and_drivers(traffic_bundle):
 
 @needs_traffic_model
 @pytest.mark.parametrize("bad", [
-    dict(route_code="NOPE"),
-    dict(durations=[30]),
-    dict(durations=[30, -5]),
-    dict(durations=[30, "abc"]),
-    dict(durations="30,31"),
-    dict(distance_km=-3),
-    dict(distance_km=None),
-    dict(distance_km=float("nan")),
-    dict(last_hour=""),
-    dict(last_hour="not-a-date"),
+    {"route_code": "NOPE"},
+    {"durations": [30]},
+    {"durations": [30, -5]},
+    {"durations": [30, "abc"]},
+    {"durations": "30,31"},
+    {"distance_km": -3},
+    {"distance_km": None},
+    {"distance_km": float("nan")},
+    {"last_hour": ""},
+    {"last_hour": "not-a-date"},
+    {"last_hour": 12345},
+    {"durations": [True, False]},
+    {"distance_km": True},
 ])
 def test_forecast_rejects_malformed_input(traffic_bundle, bad):
-    kw = dict(route_code=traffic_bundle["routes"][0], durations=[30, 31], last_hour="2026-12-01 10:00", distance_km=10)
+    kw = {"route_code": traffic_bundle["routes"][0], "durations": [30, 31], "last_hour": "2026-12-01 10:00", "distance_km": 10}
     kw.update(bad)
     with pytest.raises(ValueError):
         predict.forecast_traffic(traffic_bundle, **kw)
@@ -115,6 +117,7 @@ def test_predict_fatal_risk_returns_normalized_probabilities_and_drivers(synthet
     {"chainage_km": 1.0},      # outside both NH-9 and NH-2 corridors
     {"chainage_km": 350.0},    # gap between NH-9 and NH-2
     {"chainage_km": float("nan")},
+    {"hour": True},
     {"Road_Condition_F": "UNSEEN_CATEGORY"},
 ])
 def test_predict_fatal_risk_rejects_malformed_input(synthetic_crash_bundle, override):

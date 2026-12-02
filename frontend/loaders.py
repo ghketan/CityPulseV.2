@@ -7,7 +7,6 @@ from pathlib import Path
 import joblib
 import pandas as pd
 import streamlit as st
-
 from citypulse.paths import ARTIFACTS
 
 
@@ -34,7 +33,7 @@ def _load_csv_cached(path_str: str, sig: tuple[int, int], parse_dates: tuple[str
     del sig  # cache key only
     try:
         return pd.read_csv(path_str, parse_dates=list(parse_dates) if parse_dates else None)
-    except Exception:
+    except (OSError, ValueError, pd.errors.ParserError, pd.errors.EmptyDataError):
         return None
 
 
@@ -43,7 +42,7 @@ def _load_model_cached(path_str: str, sig: tuple[int, int]):
     del sig  # cache key only
     try:
         return joblib.load(path_str)
-    except Exception:
+    except (OSError, ValueError, TypeError, EOFError, KeyError, AttributeError, ModuleNotFoundError):
         return None
 
 
