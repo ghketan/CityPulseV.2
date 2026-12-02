@@ -20,10 +20,10 @@ pip install -r requirements.txt
 export PYTHONPATH=backend                              # PowerShell: $env:PYTHONPATH="backend"
 python -m citypulse.train_traffic                      # about 1-2 min; writes artifacts/
 python -m citypulse.train_crash                         # needs the crash CSV in data/raw/
-python -m pytest tests -q                               # pytest.ini configures backend + tests paths
-streamlit run app/streamlit_app.py
+python -m pytest tests -q                               # pytest.ini configures backend + frontend + tests paths
+streamlit run frontend/app.py
 ```
-All backend modules live in `backend/citypulse/` and the Streamlit frontend lives in `app/streamlit_app.py`. Both the traffic and crash pipelines have been run and verified on the real datasets (see `RESULTS.md`).
+All backend modules live in `backend/citypulse/` and the modular Streamlit frontend lives in `frontend/` (`frontend/app.py`). Both the traffic and crash pipelines have been run and verified on the real datasets (see `RESULTS.md`).
 
 ## Main limits (read before presenting)
 - Traffic values are Google Maps estimates in whole minutes, not sensor measurements. Results are for these 13 Bangalore routes.

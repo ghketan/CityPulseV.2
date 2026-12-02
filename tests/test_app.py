@@ -3,9 +3,10 @@ from pathlib import Path
 import pytest
 
 from citypulse.paths import ARTIFACTS
+from frontend.loaders import parse_durations_input
 
 streamlit_testing = pytest.importorskip("streamlit.testing.v1")
-APP = str(Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py")
+APP = str(Path(__file__).resolve().parents[1] / "frontend" / "app.py")
 
 needs_traffic_artifacts = pytest.mark.skipif(
     not (ARTIFACTS / "traffic_model.joblib").exists(),
@@ -24,17 +25,23 @@ def test_every_page_renders_without_exception(page):
     assert not at.exception, [e.value for e in at.exception]
 
 
+def test_parse_durations_input_handles_valid_trailing_and_invalid():
+    assert parse_durations_input("28, 30, 32") == [28.0, 30.0, 32.0]
+    assert parse_durations_input("28, 30,") == [28.0, 30.0]
+    for bad in ("", "   ", "28, , 30", "28, abc"):
+        with pytest.raises(ValueError):
+            parse_durations_input(bad)
+
+
 @needs_traffic_artifacts
 def test_congestion_forecast_button_and_invalid_input():
     at = streamlit_testing.AppTest.from_file(APP, default_timeout=60).run()
     at.sidebar.radio[0].set_value("Congestion forecast").run()
-    # Valid default click
     at.button[0].click().run()
     assert not at.exception, [e.value for e in at.exception]
     assert not at.error
     assert len(at.metric) >= 3
 
-    # Malformed input shows clean error, no exception
     at.text_input[0].set_value("28, , 30").run()
     at.button[0].click().run()
     assert not at.exception, [e.value for e in at.exception]
