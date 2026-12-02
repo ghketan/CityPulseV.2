@@ -18,8 +18,9 @@ Raw data is not redistributed by git (`data/` is git-ignored). The traffic file 
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 export PYTHONPATH=backend                              # PowerShell: $env:PYTHONPATH="backend"
-python -m citypulse.train_traffic                      # about 1-2 min; writes artifacts/
-python -m citypulse.train_crash                         # needs the crash CSV in data/raw/
+python -m citypulse.fetch_data                         # downloads missing raw files & verifies SHA-256 / MD5
+python -m citypulse.train_traffic                      # about 2 min; writes artifacts/
+python -m citypulse.train_crash                         # writes crash models, calibration, SHAP stability & hotspots
 python -m pytest tests -q                               # pytest.ini configures backend + frontend + tests paths
 streamlit run frontend/app.py
 ```

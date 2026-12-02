@@ -504,7 +504,34 @@
     "brier_diff_calibrated_minus_baseline": -0.003246814202850279,
     "brier_diff_ci95_row_bootstrap": [
       -0.0049555641240209124,
-      -0.001734218293826756
+      -0.0017342182938267557
+    ],
+    "reliability_uncalibrated": [
+      {
+        "mean_predicted": 0.06776767270847242,
+        "observed_rate": 0.04477611940298507,
+        "n": 201
+      },
+      {
+        "mean_predicted": 0.1341958612122805,
+        "observed_rate": 0.029850746268656716,
+        "n": 201
+      },
+      {
+        "mean_predicted": 0.21358771085544956,
+        "observed_rate": 0.07,
+        "n": 200
+      },
+      {
+        "mean_predicted": 0.3453765366359977,
+        "observed_rate": 0.12935323383084577,
+        "n": 201
+      },
+      {
+        "mean_predicted": 0.559931768737239,
+        "observed_rate": 0.1791044776119403,
+        "n": 201
+      }
     ],
     "reliability_calibrated": [
       {
@@ -513,12 +540,12 @@
         "n": 201
       },
       {
-        "mean_predicted": 0.05682268470100324,
+        "mean_predicted": 0.05682268470100323,
         "observed_rate": 0.03980099502487562,
         "n": 201
       },
       {
-        "mean_predicted": 0.06572296091705222,
+        "mean_predicted": 0.06572296091705221,
         "observed_rate": 0.05,
         "n": 200
       },
@@ -533,7 +560,7 @@
         "n": 201
       }
     ],
-    "alert_threshold_from_train_oof_f2": 0.0769747777718865,
+    "alert_threshold_from_train_oof_f2": 0.07697477777188651,
     "alert_recall": {
       "k": 59,
       "n": 91,
@@ -569,6 +596,112 @@
       "Intersection_Type_G": 0.0045,
       "Road_Feature_E": 0.0026
     },
+    "shap_fold_stability": [
+      {
+        "feature": "Nature_of_Accident_B1",
+        "mean_abs_shap": 0.0721,
+        "std_abs_shap": 0.0132,
+        "min_rank": 1,
+        "max_rank": 1,
+        "top_k_folds": "3/3"
+      },
+      {
+        "feature": "month",
+        "mean_abs_shap": 0.0326,
+        "std_abs_shap": 0.0133,
+        "min_rank": 2,
+        "max_rank": 6,
+        "top_k_folds": "2/3"
+      },
+      {
+        "feature": "chainage_km",
+        "mean_abs_shap": 0.0319,
+        "std_abs_shap": 0.0118,
+        "min_rank": 2,
+        "max_rank": 6,
+        "top_k_folds": "2/3"
+      },
+      {
+        "feature": "Vehicle_Type_Involved_J_V1",
+        "mean_abs_shap": 0.0285,
+        "std_abs_shap": 0.0118,
+        "min_rank": 3,
+        "max_rank": 7,
+        "top_k_folds": "2/3"
+      },
+      {
+        "feature": "Road_Condition_F",
+        "mean_abs_shap": 0.0203,
+        "std_abs_shap": 0.0123,
+        "min_rank": 3,
+        "max_rank": 13,
+        "top_k_folds": "2/3"
+      },
+      {
+        "feature": "hour",
+        "mean_abs_shap": 0.0173,
+        "std_abs_shap": 0.0061,
+        "min_rank": 4,
+        "max_rank": 9,
+        "top_k_folds": "2/3"
+      },
+      {
+        "feature": "Weather_Conditions_H",
+        "mean_abs_shap": 0.0167,
+        "std_abs_shap": 0.0067,
+        "min_rank": 4,
+        "max_rank": 10,
+        "top_k_folds": "1/3"
+      },
+      {
+        "feature": "dow",
+        "mean_abs_shap": 0.0159,
+        "std_abs_shap": 0.0033,
+        "min_rank": 5,
+        "max_rank": 8,
+        "top_k_folds": "1/3"
+      },
+      {
+        "feature": "Intersection_Type_G",
+        "mean_abs_shap": 0.0081,
+        "std_abs_shap": 0.0021,
+        "min_rank": 8,
+        "max_rank": 11,
+        "top_k_folds": "0/3"
+      },
+      {
+        "feature": "Accident_Location_A",
+        "mean_abs_shap": 0.0071,
+        "std_abs_shap": 0.0041,
+        "min_rank": 7,
+        "max_rank": 12,
+        "top_k_folds": "0/3"
+      },
+      {
+        "feature": "Vehicle_Type_Involved_J_V2",
+        "mean_abs_shap": 0.0065,
+        "std_abs_shap": 0.0019,
+        "min_rank": 9,
+        "max_rank": 11,
+        "top_k_folds": "0/3"
+      },
+      {
+        "feature": "Road_Feature_E",
+        "mean_abs_shap": 0.004,
+        "std_abs_shap": 0.0036,
+        "min_rank": 8,
+        "max_rank": 13,
+        "top_k_folds": "0/3"
+      },
+      {
+        "feature": "Number_of_Vehicles",
+        "mean_abs_shap": 0.003,
+        "std_abs_shap": 0.0019,
+        "min_rank": 11,
+        "max_rank": 13,
+        "top_k_folds": "0/3"
+      }
+    ],
     "calibration_note": "Sigmoid (Platt) calibration chosen because isotonic overfits small samples. Judge both the paired Brier CI vs constant prevalence and the monotonicity of the reliability quintiles."
   },
   "hotspots": {
@@ -1427,5 +1560,5 @@
     }
   },
   "coordinates_present_columns": [],
-  "runtime_seconds": 246.3
+  "runtime_seconds": 331.8
 }

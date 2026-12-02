@@ -115,14 +115,20 @@ def render(crash: dict | None) -> None:
                 f"flags {fr['alert_rate_share_of_test']:.1%} of crashes (**{fr['alert_lift_over_random']:.2f}× lift** over random)."
             )
         if "reliability_calibrated" in fr:
-            st.caption("Reliability curve & quintiles (monotonic rise is the main evidence of probability ordering):")
+            st.caption("Reliability curve (uncalibrated vs sigmoid-calibrated) & calibrated quintiles:")
             rc1, rc2 = st.columns(2)
             with rc1:
-                render_reliability_chart(fr["reliability_calibrated"])
+                render_reliability_chart(fr["reliability_calibrated"], fr.get("reliability_uncalibrated"))
             with rc2:
                 st.dataframe(pd.DataFrame(fr["reliability_calibrated"]), width="stretch", hide_index=True)
+        if fr.get("calibration_note"):
+            st.caption(fr["calibration_note"])
 
     if "shap_global_mean_abs_fatal_risk" in fr:
         st.subheader("Global drivers (SHAP on served calibrated model, post-crash features)")
         st.bar_chart(pd.Series(fr["shap_global_mean_abs_fatal_risk"]).head(10))
         st.caption("SHAP describes what the model uses, not what causes fatal crashes.")
+    if fr.get("shap_fold_stability"):
+        with st.expander("SHAP importance stability across CV folds"):
+            st.dataframe(pd.DataFrame(fr["shap_fold_stability"]), width="stretch", hide_index=True)
+            st.caption("Shows mean |SHAP|, fold std, rank range, and how many CV folds place each feature in the top 5.")

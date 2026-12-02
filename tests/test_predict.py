@@ -37,7 +37,6 @@ def synthetic_crash_bundle(tmp_path_factory):
         sv.make_model("random_forest", cats, nums, {"n_estimators": 30, "min_samples_leaf": 3}),
         method="sigmoid",
         cv=2,
-    # pyrefly: ignore[bad-argument-type]
     ).fit(Xtr, yb_tr)
     mode_m = sv.make_model("random_forest", cats, nums, {"n_estimators": 30, "min_samples_leaf": 3}).fit(Xtr, y3_tr)
     return {

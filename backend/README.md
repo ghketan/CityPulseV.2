@@ -6,6 +6,7 @@ All data processing, feature engineering, model training, explainability, and va
 
 ### Shared Core & Inference
 - `paths.py` — Project paths (`ROOT`, `RAW`, `ARTIFACTS`) and global `SEED = 42`
+- `fetch_data.py` — Automated raw-dataset fetch & SHA-256 / Zenodo MD5 verification CLI (`--verify-only`, `--force`)
 - `splits.py` — Chronological `final_split` and expanding-window `rolling_origin_folds`
 - `evaluation.py` — MAE, RMSE, macro-F1, congestion classes, day-block & row bootstraps, Wilson intervals
 - `explain.py` — Global and per-prediction SHAP (`TreeExplainer` / `LinearExplainer` / `CalibratedClassifierCV`) + reliability binning

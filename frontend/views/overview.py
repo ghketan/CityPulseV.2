@@ -53,19 +53,61 @@ def render(traffic: dict | None, crash: dict | None) -> None:
             "(NHAI and IL&FS Engineering data, two national-highway sections)."
         )
 
+    if traffic and "data_quality" in traffic:
+        q = traffic["data_quality"]
+        cr = q.get("clean_report", {})
+        with st.expander("Traffic data-quality audit"):
+            st.write(
+                f"Rows in: **{cr.get('rows_in', '?')}** → after dedup: **{cr.get('after_dedup', '?')}** → "
+                f"after positive check: **{cr.get('after_positive_check', '?')}** → final cleaned: **{cr.get('rows_out', '?')}** "
+                f"(implausible >120 km/h dropped: **{cr.get('dropped_implausible_speed', 0)}**, "
+                f"invalid timestamps dropped: **{cr.get('dropped_invalid_timestamps', 0)}**)."
+            )
+            w_miss = q.get("weather_missing_share")
+            w_txt = f"{w_miss:.1%}" if w_miss is not None else "n/a"
+            st.write(
+                f"Hourly grid rows: **{q.get('hourly_grid_rows', '?')}** | "
+                f"Gaps > 6h: **{q.get('gaps_over_6h', '?')}** | "
+                f"Longest gap: **{q.get('longest_gap_hours', 0):.1f} h** | "
+                f"Weather missing share: **{w_txt}**."
+            )
+
     if crash and "audit" in crash:
         audit = crash["audit"]
-        with st.expander("Crash leakage audit summary"):
+        prep = crash.get("prepare", {})
+        with st.expander("Crash data-quality & leakage audit"):
+            st.write(
+                f"Duplicate rows: **{audit.get('duplicate_rows', 0)}** | "
+                f"Date parse rate: **{prep.get('date_parse_rate', 0):.1%}** "
+                f"(out-of-range dates nulled: **{prep.get('dates_out_of_range_nulled', 0)}**) | "
+                f"Chainage parse rate: **{prep.get('chainage_parse_rate', 0):.1%}** "
+                f"(out-of-corridor nulled: **{prep.get('chainage_out_of_range_nulled', 0)}**)."
+            )
+            if audit.get("date_range_by_section") and audit.get("severity_counts_by_section"):
+                sec_rows = []
+                for sec_name, dr in audit["date_range_by_section"].items():
+                    sc = audit["severity_counts_by_section"].get(sec_name, {})
+                    sec_rows.append({
+                        "Section": sec_name,
+                        "Date range": f"{str(dr[0])[:10]} to {str(dr[1])[:10]}",
+                        "Fatal": sc.get("Fatal", 0),
+                        "Grievous": sc.get("Grievous", 0),
+                        "Minor": sc.get("Minor", 0),
+                        "No injury": sc.get("No injury", 0),
+                    })
+                st.dataframe(pd.DataFrame(sec_rows), width="stretch", hide_index=True)
+
             st.write(
                 f"Used features: **{len(audit['used_as_features'])}** | "
                 f"Excluded post-incident/outcome: **{len(audit['excluded_post_incident_or_outcome'])}** | "
                 f"Excluded sparse (>99.7% missing): **{len(audit.get('excluded_too_sparse', []))}** | "
                 f"Unreviewed columns: **{len(audit['unreviewed_columns_need_owner_decision'])}**."
             )
+            miss_map = audit.get("missing_share", {})
             audit_rows = (
-                [{"Column": c, "Disposition": "Used (pre/report-time)"} for c in audit["used_as_features"]]
-                + [{"Column": c, "Disposition": "Excluded (post-incident / outcome)"} for c in audit["excluded_post_incident_or_outcome"]]
-                + [{"Column": c, "Disposition": "Excluded (>99.7% missing)"} for c in audit.get("excluded_too_sparse", [])]
+                [{"Column": c, "Disposition": "Used (pre/report-time)", "Missing": f"{miss_map.get(c, 0):.1%}"} for c in audit["used_as_features"]]
+                + [{"Column": c, "Disposition": "Excluded (post-incident / outcome)", "Missing": f"{miss_map.get(c, 0):.1%}"} for c in audit["excluded_post_incident_or_outcome"]]
+                + [{"Column": c, "Disposition": "Excluded (>99.7% missing)", "Missing": f"{miss_map.get(c, 0):.1%}"} for c in audit.get("excluded_too_sparse", [])]
             )
             st.dataframe(pd.DataFrame(audit_rows), width="stretch", hide_index=True)
 

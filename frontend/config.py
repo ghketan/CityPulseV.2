@@ -1,5 +1,7 @@
-"""Static UI configuration, domain bounds, and visual labels for CityPulse frontend."""
+"""Static UI configuration derived from backend domain definitions for CityPulse frontend."""
 from __future__ import annotations
+
+from citypulse.crash_data import CORRIDOR_SPECS
 
 PAGES = [
     "Overview",
@@ -19,16 +21,13 @@ DOW_LABELS = {
     6: "Sunday (6)",
 }
 
-# (min_km, max_km, default_mid_km) matching backend/citypulse/crash_data.py VALID_CHAINAGE_RANGES
+# Derived directly from backend/citypulse/crash_data.py CORRIDOR_SPECS so bounds cannot drift.
 CORRIDOR_BOUNDS = {
-    "NH-9 Pune-Solapur": (140.0, 260.0, 195.0),
-    "NH-2 Barwa-Adda-Panagarh": (390.0, 530.0, 455.0),
+    name: (spec["min_km"], spec["max_km"], spec["default_km"])
+    for name, spec in CORRIDOR_SPECS.items()
 }
 
-SECTION_CSV_TAG = {
-    "NH-9 Pune-Solapur": "nh9",
-    "NH-2 Barwa-Adda-Panagarh": "nh2",
-}
+SECTION_CSV_TAG = {name: spec["csv_tag"] for name, spec in CORRIDOR_SPECS.items()}
 
 SIDEBAR_DISCLAIMER = (
     "Historical replay only. Not live data. Academic demonstration, not an operational system."

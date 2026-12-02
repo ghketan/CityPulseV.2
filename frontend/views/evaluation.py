@@ -17,16 +17,23 @@ def render(traffic: dict | None, crash: dict | None) -> None:
         served_t = traffic.get("served_model", "lightgbm")
         n_test_t = traffic.get("split", {}).get("n_test", "?")
         st.subheader(f"Traffic: final untouched 8-week block (n = {n_test_t}, served = `{served_t}`)")
-        rows = [
-            {
+        vs_typ = traffic.get("final_test_vs_typical_by_hour", {})
+        rows = []
+        for m, v in traffic["final_test"].items():
+            d_pers = v.get("mae_diff_vs_ref")
+            ci_pers = v.get("mae_diff_ci95")
+            tv = vs_typ.get(m, {})
+            d_typ = tv.get("mae_diff_vs_ref")
+            ci_typ = tv.get("mae_diff_ci95")
+            rows.append({
                 "Model": f"{m} (served)" if m == served_t else m,
                 "MAE (min)": round(v["mae"], 3),
                 "MAE 95% CI": f"{v['mae_ci95'][0]:.2f} to {v['mae_ci95'][1]:.2f}",
+                "vs Persistence (95% CI)": f"{d_pers:+.2f} ({ci_pers[0]:+.2f} to {ci_pers[1]:+.2f})" if d_pers is not None and ci_pers else "ref",
+                "vs Typical/hr (95% CI)": f"{d_typ:+.2f} ({ci_typ[0]:+.2f} to {ci_typ[1]:+.2f})" if d_typ is not None and ci_typ else ("ref" if m == "typical_by_hour" else "—"),
                 "RMSE (min)": round(v.get("rmse", float("nan")), 3),
                 "Macro-F1 (3 classes)": round(v["congestion_class"]["macro_f1"], 3),
-            }
-            for m, v in traffic["final_test"].items()
-        ]
+            })
         st.dataframe(pd.DataFrame(rows).sort_values("MAE (min)"), width="stretch", hide_index=True)
 
         cv_block = traffic.get("rolling_origin_cv")
@@ -89,15 +96,35 @@ def render(traffic: dict | None, crash: dict | None) -> None:
             with cm_cols[idx % 2]:
                 render_confusion_matrix(th.get("confusion_matrix", []), cm_labels, title)
 
+        with st.expander("Crash repeated stratified CV leaderboards (train period only)"):
+            for fs, v in crash["models"].items():
+                lb = v.get("leaderboard_train_repeated_stratified_cv")
+                if lb:
+                    st.markdown(f"**{'Report-time' if fs == 'report_time' else 'Context-only'}**")
+                    lb_rows = [
+                        {
+                            "Model": r["model"],
+                            "CV macro-F1": round(r["cv_macro_f1_mean"], 4),
+                            "CV std": round(r["cv_macro_f1_std"], 4),
+                            "Params": str(r["params"]),
+                        }
+                        for r in lb
+                    ]
+                    st.dataframe(pd.DataFrame(lb_rows), width="stretch", hide_index=True)
+
         fr = crash.get("fatal_risk", {})
         if "reliability_calibrated" in fr:
-            st.subheader("Fatal-risk probability calibration (held-out year)")
+            st.subheader("Fatal-risk probability calibration (before vs after, held-out year)")
             sel_bin = fr.get("selected_binary_model", {}).get("model", "model")
             st.write(
                 f"Model: **`{sel_bin}`** | Uncalibrated Brier **{fr['brier_uncalibrated']:.4f}** → "
                 f"Sigmoid-calibrated **{fr['brier_sigmoid_calibrated']:.4f}** "
                 f"(constant-prevalence baseline **{fr['brier_constant_prevalence_baseline']:.4f}**)."
             )
-            render_reliability_chart(fr["reliability_calibrated"])
+            render_reliability_chart(fr["reliability_calibrated"], fr.get("reliability_uncalibrated"))
+            if fr.get("calibration_note"):
+                st.caption(fr["calibration_note"])
+        for note in crash.get("notes", []):
+            st.caption("• " + note)
     else:
         unavailable("Crash evaluation", "Run `python -m citypulse.train_crash <csv>`.")

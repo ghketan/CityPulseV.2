@@ -23,6 +23,7 @@ def render(traffic: dict | None) -> None:
         return
 
     names = dict(zip(routes["route_code"], routes["label_short"]))
+    full_names = dict(zip(routes["route_code"], routes["label_full"])) if "label_full" in routes.columns else {}
     route_dists = bundle.get("route_distances", {})
     if not route_dists and "median_distance_km" in routes.columns:
         route_dists = dict(zip(routes["route_code"], routes["median_distance_km"]))
@@ -34,6 +35,8 @@ def render(traffic: dict | None) -> None:
     code = st.selectbox("Route (Bangalore)", bundle["routes"], format_func=lambda c: names.get(c, c))
     if code is None:
         st.stop()
+    if code in full_names:
+        st.caption(f"Corridor: {full_names[code]}")
 
     served_name = traffic.get("served_model", bundle.get("model_name", "lightgbm"))
     if "target_time" not in preds.columns or "route_code" not in preds.columns:
@@ -47,19 +50,30 @@ def render(traffic: dict | None) -> None:
     if len(p) == 0 or not {"target", pred_col, "persistence"}.issubset(p.columns):
         unavailable(f"Held-out predictions for route {code}", "Re-run `python -m citypulse.train_traffic`.")
     else:
-        ctrl1, ctrl2 = st.columns([3, 1])
+        extra_opts = [c for c in ("typical_by_hour", "ensemble_l1", "hist_gbm_l1", "lightgbm_l1", "lightgbm")
+                      if c in p.columns and c != served_name]
+        ctrl1, ctrl2 = st.columns([2, 2])
         days = ctrl1.slider("Days to show", 2, 21, 7)
-        show_typ = ctrl2.checkbox("Show typical-by-hour baseline", value=False)
-        cols = ["target", pred_col, "persistence"]
-        col_labels = ["Actual (min)", f"{served_name} forecast", "Persistence baseline"]
-        if show_typ and "typical_by_hour" in p.columns:
-            cols.append("typical_by_hour")
-            col_labels.append("Typical by hour")
+        overlays = ctrl2.multiselect("Overlay additional models / baselines", extra_opts, default=[])
+        cols = ["target", pred_col, "persistence", *overlays]
+        col_labels = ["Actual (min)", f"{served_name} forecast", "Persistence baseline", *overlays]
         view = p[p.index >= p.index.max() - pd.Timedelta(days=days)][cols].copy()
         view.columns = col_labels
         if len(view) > 0:
             st.line_chart(view)
-        st.caption(f"Historical replay on untouched test-period rows. n = {len(p)} hourly forecasts for this route.")
+        iv = traffic.get("interval_90pct", {})
+        cov = iv.get("empirical_coverage_on_test")
+        edges = traffic.get("congestion_class_edges")
+        shares = traffic.get("test_class_share")
+        cov_txt = f" | 90% empirical interval test coverage: {cov:.1%}" if cov is not None else ""
+        cls_txt = (
+            f" | Delay-index edges: {edges[0]}× / {edges[1]}× ("
+            + ", ".join(f"{k} {v:.0%}" for k, v in shares.items())
+            + ")"
+            if edges and shares
+            else ""
+        )
+        st.caption(f"Historical replay on untouched test-period rows. n = {len(p)} hourly forecasts for this route{cov_txt}{cls_txt}.")
 
     st.subheader("Try a forecast (illustrative input)")
     txt = st.text_input("Recent hourly travel times in minutes, oldest first (at least 2)", "28, 30, 33, 35, 36, 34")

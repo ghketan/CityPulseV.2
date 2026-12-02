@@ -108,6 +108,7 @@ def run(csv_path=CRASH_CSV, out_dir=ARTIFACTS, save_model=True) -> dict:
         lift = (prec / prev) if (prec is not None and prev > 0) else None
         shap_bg = Xtr.sample(min(100, len(Xtr)), random_state=SEED)
         shap_global = explain.global_shap_crash(cal, Xte, background=shap_bg)
+        shap_stability = explain.shap_fold_stability(cal, Xte, max_rows=150, background=shap_bg, top_k=5)
         risk.update({
             "selected_binary_model": {"model": bin_best["model"], "params": bin_best["params"],
                                       "cv_macro_f1_mean": bin_best["cv_macro_f1_mean"]},
@@ -117,6 +118,7 @@ def run(csv_path=CRASH_CSV, out_dir=ARTIFACTS, save_model=True) -> dict:
             "brier_constant_prevalence_baseline": brier_base,
             "brier_diff_calibrated_minus_baseline": brier_diff,
             "brier_diff_ci95_row_bootstrap": brier_diff_ci,
+            "reliability_uncalibrated": sv.reliability(yb_te, p_raw),
             "reliability_calibrated": sv.reliability(yb_te, p_cal),
             "alert_threshold_from_train_oof_f2": float(thr),
             "alert_recall": {"k": k_hit, "n": n_fatal, "value": (k_hit / n_fatal if n_fatal else None), "wilson95": ev.wilson_interval(k_hit, n_fatal)},
@@ -124,6 +126,7 @@ def run(csv_path=CRASH_CSV, out_dir=ARTIFACTS, save_model=True) -> dict:
             "alert_lift_over_random": lift,
             "alert_rate_share_of_test": float(pk.mean()),
             "shap_global_mean_abs_fatal_risk": shap_global,
+            "shap_fold_stability": shap_stability,
             "calibration_note": "Sigmoid (Platt) calibration chosen because isotonic overfits small samples. Judge both the paired Brier CI vs constant prevalence and the monotonicity of the reliability quintiles.",
         })
         if save_model:

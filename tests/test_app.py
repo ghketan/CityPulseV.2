@@ -25,6 +25,19 @@ def test_every_page_renders_without_exception(page):
     assert not at.exception, [e.value for e in at.exception]
 
 
+def test_frontend_shares_corridor_config_and_parser_with_backend():
+    from citypulse import crash_data as cd
+    from citypulse import predict
+
+    from frontend import config as fe_cfg
+
+    assert parse_durations_input is predict.parse_durations_input
+    assert set(fe_cfg.CORRIDOR_BOUNDS) == set(cd.CORRIDOR_SPECS)
+    for name, (lo, hi, mid) in fe_cfg.CORRIDOR_BOUNDS.items():
+        spec = cd.CORRIDOR_SPECS[name]
+        assert (lo, hi, mid) == (spec["min_km"], spec["max_km"], spec["default_km"])
+
+
 def test_parse_durations_input_handles_valid_trailing_and_invalid():
     assert parse_durations_input("28, 30, 32") == [28.0, 30.0, 32.0]
     assert parse_durations_input("28, 30,") == [28.0, 30.0]

@@ -145,6 +145,9 @@ def test_full_pipeline_runs_on_synthetic_and_reports_required_fields(prepared, t
     assert "Mystery_Column" in res["audit"]["unreviewed_columns_need_owner_decision"]
     if "skipped" not in res["fatal_risk"]:
         assert "brier_diff_ci95_row_bootstrap" in res["fatal_risk"]
+        assert "reliability_uncalibrated" in res["fatal_risk"]
+        assert "reliability_calibrated" in res["fatal_risk"]
+        assert "shap_fold_stability" in res["fatal_risk"]
         assert "alert_precision" in res["fatal_risk"]
         assert "alert_lift_over_random" in res["fatal_risk"]
     for sec in res["hotspots"].values():
@@ -152,3 +155,17 @@ def test_full_pipeline_runs_on_synthetic_and_reports_required_fields(prepared, t
         assert "fixed_1km_bins" in sec
     assert (tmp_path / "severity_results.json").exists()
     json.loads((tmp_path / "severity_results.json").read_text())
+
+
+def test_fetch_data_verifies_checksums_and_flags_missing(tmp_path):
+    from citypulse import fetch_data as fd
+
+    f1 = tmp_path / "csv-traffic-bangalore.csv"
+    f1.write_text("a,b\n1,2\n", encoding="utf-8")
+    h1 = fd.file_hash(f1, "sha256")
+    (tmp_path / "CHECKSUMS.sha256").write_text(f"{h1}  csv-traffic-bangalore.csv\n", encoding="utf-8")
+
+    rep = fd.verify_raw(tmp_path)
+    assert rep["csv-traffic-bangalore.csv"]["ok"] is True
+    assert rep["csv-routes-bangalore.csv"]["exists"] is False
+    assert rep["Accdataset_hk_PS_BAEL_Combined.csv"]["ok"] is False

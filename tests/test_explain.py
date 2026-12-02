@@ -44,6 +44,12 @@ def test_crash_global_and_local_shap_work_on_calibrated_models(tmp_path, kind, p
     assert len(loc) == 4
     assert all(d_item["feature"] in set(cats + nums) for d_item in loc)
 
+    if kind == "random_forest":
+        stab = explain.shap_fold_stability(cal, X.iloc[:30], max_rows=30, background=bg, top_k=5)
+        assert len(stab) == len(cats + nums)
+        assert all(row["min_rank"] <= row["max_rank"] for row in stab)
+        assert all(row["top_k_folds"].endswith("/2") for row in stab)
+
 
 def test_traffic_global_and_local_shap():
     rng = np.random.default_rng(0)

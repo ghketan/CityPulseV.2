@@ -196,6 +196,44 @@ def global_shap_crash(model, X: pd.DataFrame, max_rows: int = 500, background: p
     return dict(sorted(zip(names, means), key=lambda kv: -kv[1]))
 
 
+def shap_fold_stability(
+    model: CalibratedClassifierCV,
+    X: pd.DataFrame,
+    max_rows: int = 150,
+    background: pd.DataFrame | None = None,
+    top_k: int = 5,
+) -> list[dict]:
+    """Measure feature-importance stability across the CV folds inside a fitted CalibratedClassifierCV."""
+    if not isinstance(model, CalibratedClassifierCV) or not getattr(model, "calibrated_classifiers_", None):
+        return []
+    X_sub = X.iloc[:max_rows]
+    fold_dicts: list[dict[str, float]] = []
+    for cc in model.calibrated_classifiers_:
+        sv, names = _crash_shap_matrix(cc.estimator, X_sub, background=background)
+        means = np.abs(sv).mean(axis=0).tolist()
+        fold_dicts.append(dict(zip(names, means)))
+    n_folds = len(fold_dicts)
+    features = list(fold_dicts[0].keys())
+    fold_ranks = []
+    for fd in fold_dicts:
+        ordered = [f for f, _ in sorted(fd.items(), key=lambda kv: -kv[1])]
+        fold_ranks.append({f: r + 1 for r, f in enumerate(ordered)})
+
+    rows = []
+    for f in features:
+        vals = [fd[f] for fd in fold_dicts]
+        ranks = [fr[f] for fr in fold_ranks]
+        rows.append({
+            "feature": f,
+            "mean_abs_shap": round(float(np.mean(vals)), 4),
+            "std_abs_shap": round(float(np.std(vals)), 4),
+            "min_rank": min(ranks),
+            "max_rank": max(ranks),
+            "top_k_folds": f"{sum(r <= top_k for r in ranks)}/{n_folds}",
+        })
+    return sorted(rows, key=lambda r: -r["mean_abs_shap"])
+
+
 def local_shap_crash(model, X_row: pd.DataFrame, top_k: int = 5, background: pd.DataFrame | None = None) -> list[dict]:
     """Per-prediction top SHAP drivers for a single crash input using the served model."""
     sv, names = _crash_shap_matrix(model, X_row, background=background)

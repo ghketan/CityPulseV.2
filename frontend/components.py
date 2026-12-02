@@ -32,11 +32,18 @@ def render_driver_chart(drivers: list[dict], unit_label: str) -> None:
     st.caption("Local SHAP drivers explain what the model relied on for this specific input, not causal effects.")
 
 
-def render_reliability_chart(rel_rows: list[dict]) -> None:
-    """Render predicted-vs-observed calibration curve with y=x reference diagonal."""
-    if not rel_rows:
+def render_reliability_chart(cal_rows: list[dict], uncal_rows: list[dict] | None = None) -> None:
+    """Render before-vs-after calibration reliability curve with y=x reference diagonal."""
+    if not cal_rows and not uncal_rows:
         return
-    df = pd.DataFrame(rel_rows)
+    frames = []
+    if uncal_rows:
+        u = pd.DataFrame(uncal_rows).assign(series="Uncalibrated")
+        frames.append(u)
+    if cal_rows:
+        c = pd.DataFrame(cal_rows).assign(series="Sigmoid-calibrated")
+        frames.append(c)
+    df = pd.concat(frames, ignore_index=True)
     max_v = max(float(df["mean_predicted"].max()), float(df["observed_rate"].max()), 0.25)
     diag = pd.DataFrame({"x": [0.0, max_v], "y": [0.0, max_v]})
     ref_line = (
@@ -49,18 +56,35 @@ def render_reliability_chart(rel_rows: list[dict]) -> None:
     )
     pts = (
         alt.Chart(df)
-        .mark_line(point=True, color="#1f77b4")
+        .mark_line(point=True)
         .encode(
             x="mean_predicted:Q",
             y="observed_rate:Q",
+            color=alt.Color(
+                "series:N",
+                title="Curve",
+                scale=alt.Scale(
+                    domain=["Sigmoid-calibrated", "Uncalibrated"],
+                    range=["#1f77b4", "#ff7f0e"],
+                ),
+            ),
+            strokeDash=alt.StrokeDash(
+                "series:N",
+                scale=alt.Scale(
+                    domain=["Sigmoid-calibrated", "Uncalibrated"],
+                    range=[[1, 0], [5, 3]],
+                ),
+                legend=None,
+            ),
             tooltip=[
+                alt.Tooltip("series:N", title="Curve"),
                 alt.Tooltip("mean_predicted:Q", title="Mean predicted", format=".1%"),
                 alt.Tooltip("observed_rate:Q", title="Observed rate", format=".1%"),
                 alt.Tooltip("n:Q", title="Crashes in bin"),
             ],
         )
     )
-    st.altair_chart((ref_line + pts).properties(height=260), width="stretch")
+    st.altair_chart((ref_line + pts).properties(height=270), width="stretch")
 
 
 REQUIRED_STRIP_COLS = {"start_km", "end_km", "crashes", "severe", "severe_rate", "severe_rate_low95"}

@@ -73,11 +73,18 @@ def render(crash: dict | None) -> None:
             st.caption("Not enough prior years to evaluate bin stability.")
 
     st.subheader("Method 2: 1-D DBSCAN (eps = 0.5 km, min_samples = 5)")
-    st.write(
-        f"{h['n_segments']} segments found; top 15 shown. "
-        "On dense corridors, fixed-radius DBSCAN chains crashes into multi-kilometre segments."
-    )
-    if h.get("segments"):
+    seg_csv = read_csv_artifact(f"hotspots_{tag}.csv") if tag else None
+    if seg_csv is not None and len(seg_csv) > 0:
+        st.write(
+            f"{len(seg_csv)} segments found (full table loaded from `hotspots_{tag}.csv`). "
+            "On dense corridors, fixed-radius DBSCAN chains crashes into multi-kilometre segments."
+        )
+        st.dataframe(seg_csv, width="stretch", hide_index=True)
+    elif h.get("segments"):
+        st.write(
+            f"{h['n_segments']} segments found; top 15 shown. "
+            "On dense corridors, fixed-radius DBSCAN chains crashes into multi-kilometre segments."
+        )
         st.dataframe(pd.DataFrame(h["segments"]), width="stretch", hide_index=True)
     else:
         st.caption("No DBSCAN segments found.")

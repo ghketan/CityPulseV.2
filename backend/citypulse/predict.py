@@ -35,6 +35,18 @@ def _to_float(value, field_msg: str) -> float:
         raise ValueError(field_msg) from exc
 
 
+def parse_durations_input(txt: str) -> list[float]:
+    """Parse comma-separated hourly travel times in minutes with clear error messages."""
+    if not isinstance(txt, str) or not txt.strip():
+        raise ValueError("enter at least 2 comma-separated travel times in minutes")
+    raw_tokens = [tok.strip() for tok in txt.split(",")]
+    if raw_tokens and raw_tokens[-1] == "":
+        raw_tokens = raw_tokens[:-1]
+    if any(tok == "" for tok in raw_tokens):
+        raise ValueError("remove empty entries between commas")
+    return [_to_float(tok, "durations must be comma-separated numbers (minutes)") for tok in raw_tokens]
+
+
 def forecast_traffic(
     bundle: dict,
     route_code: str,
