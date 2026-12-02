@@ -216,6 +216,19 @@
           "cv_folds": 10
         },
         {
+          "model": "hist_gbm",
+          "params": {
+            "max_iter": 200,
+            "max_leaf_nodes": 15,
+            "learning_rate": 0.05,
+            "min_samples_leaf": 20,
+            "l2_regularization": 2.0
+          },
+          "cv_macro_f1_mean": 0.4504492205295708,
+          "cv_macro_f1_std": 0.01967660757638577,
+          "cv_folds": 10
+        },
+        {
           "model": "random_forest",
           "params": {
             "n_estimators": 300,
@@ -238,6 +251,19 @@
           "cv_folds": 10
         },
         {
+          "model": "hist_gbm",
+          "params": {
+            "max_iter": 200,
+            "max_leaf_nodes": 31,
+            "learning_rate": 0.03,
+            "min_samples_leaf": 20,
+            "l2_regularization": 2.0
+          },
+          "cv_macro_f1_mean": 0.4452701072065728,
+          "cv_macro_f1_std": 0.02194372626591404,
+          "cv_folds": 10
+        },
+        {
           "model": "lightgbm",
           "params": {
             "n_estimators": 300,
@@ -247,30 +273,6 @@
           },
           "cv_macro_f1_mean": 0.44336938864307535,
           "cv_macro_f1_std": 0.022927645816612885,
-          "cv_folds": 10
-        },
-        {
-          "model": "lightgbm",
-          "params": {
-            "n_estimators": 300,
-            "num_leaves": 7,
-            "learning_rate": 0.05,
-            "min_child_samples": 5
-          },
-          "cv_macro_f1_mean": 0.44246503027942136,
-          "cv_macro_f1_std": 0.02531804021526925,
-          "cv_folds": 10
-        },
-        {
-          "model": "lightgbm",
-          "params": {
-            "n_estimators": 150,
-            "num_leaves": 7,
-            "learning_rate": 0.05,
-            "min_child_samples": 5
-          },
-          "cv_macro_f1_mean": 0.4363434017292359,
-          "cv_macro_f1_std": 0.02609199548297396,
           "cv_folds": 10
         }
       ],
@@ -365,6 +367,32 @@
           "cv_folds": 10
         },
         {
+          "model": "hist_gbm",
+          "params": {
+            "max_iter": 200,
+            "max_leaf_nodes": 31,
+            "learning_rate": 0.03,
+            "min_samples_leaf": 20,
+            "l2_regularization": 2.0
+          },
+          "cv_macro_f1_mean": 0.387384464180469,
+          "cv_macro_f1_std": 0.026561996651400317,
+          "cv_folds": 10
+        },
+        {
+          "model": "hist_gbm",
+          "params": {
+            "max_iter": 200,
+            "max_leaf_nodes": 15,
+            "learning_rate": 0.05,
+            "min_samples_leaf": 20,
+            "l2_regularization": 2.0
+          },
+          "cv_macro_f1_mean": 0.3811377493463776,
+          "cv_macro_f1_std": 0.026808749839876442,
+          "cv_folds": 10
+        },
+        {
           "model": "lightgbm",
           "params": {
             "n_estimators": 150,
@@ -386,30 +414,6 @@
           },
           "cv_macro_f1_mean": 0.3791621432957042,
           "cv_macro_f1_std": 0.020164268064707443,
-          "cv_folds": 10
-        },
-        {
-          "model": "lightgbm",
-          "params": {
-            "n_estimators": 300,
-            "num_leaves": 7,
-            "learning_rate": 0.05,
-            "min_child_samples": 5
-          },
-          "cv_macro_f1_mean": 0.3787079993516492,
-          "cv_macro_f1_std": 0.011672990315437256,
-          "cv_folds": 10
-        },
-        {
-          "model": "lightgbm",
-          "params": {
-            "n_estimators": 150,
-            "num_leaves": 7,
-            "learning_rate": 0.05,
-            "min_child_samples": 5
-          },
-          "cv_macro_f1_mean": 0.3777731264865575,
-          "cv_macro_f1_std": 0.020446747720792555,
           "cv_folds": 10
         }
       ],
@@ -478,87 +482,90 @@
     "fatal_test": 91,
     "test_fatal_prevalence": 0.09063745019920319,
     "selected_binary_model": {
-      "model": "random_forest",
+      "model": "hist_gbm",
       "params": {
-        "n_estimators": 300,
-        "min_samples_leaf": 8
+        "max_iter": 200,
+        "max_leaf_nodes": 31,
+        "learning_rate": 0.03,
+        "min_samples_leaf": 20,
+        "l2_regularization": 2.0
       },
-      "cv_macro_f1_mean": 0.5802711051392426
+      "cv_macro_f1_mean": 0.5841134567579412
     },
-    "brier_uncalibrated": 0.11901129978576741,
-    "brier_sigmoid_calibrated": 0.07922352759928172,
+    "brier_uncalibrated": 0.12285950708245523,
+    "brier_sigmoid_calibrated": 0.07996289379416223,
     "brier_sigmoid_calibrated_ci95_row_bootstrap": [
-      0.06540892150925805,
-      0.09287784514244511
+      0.06600010923184836,
+      0.09382101393003044
     ],
     "brier_constant_prevalence_baseline": 0.08252186158154295,
-    "brier_diff_calibrated_minus_baseline": -0.003298333982261231,
+    "brier_diff_calibrated_minus_baseline": -0.0025589677873807254,
     "brier_diff_ci95_row_bootstrap": [
-      -0.005049990445952122,
-      -0.0016554826096822862
+      -0.003888644814540202,
+      -0.0013733843461499386
     ],
     "reliability_calibrated": [
       {
-        "mean_predicted": 0.04452990263773079,
-        "observed_rate": 0.03980099502487562,
+        "mean_predicted": 0.04430895208608484,
+        "observed_rate": 0.024875621890547265,
         "n": 201
       },
       {
-        "mean_predicted": 0.055759334867873774,
-        "observed_rate": 0.04477611940298507,
+        "mean_predicted": 0.05707109327107099,
+        "observed_rate": 0.07462686567164178,
         "n": 201
       },
       {
-        "mean_predicted": 0.06685860136294369,
+        "mean_predicted": 0.07020159920144774,
         "observed_rate": 0.06,
         "n": 200
       },
       {
-        "mean_predicted": 0.08752600810468138,
-        "observed_rate": 0.11940298507462686,
+        "mean_predicted": 0.08747814901122153,
+        "observed_rate": 0.10945273631840796,
         "n": 201
       },
       {
-        "mean_predicted": 0.134879945670932,
-        "observed_rate": 0.1890547263681592,
+        "mean_predicted": 0.12121335601206527,
+        "observed_rate": 0.18407960199004975,
         "n": 201
       }
     ],
-    "alert_threshold_from_train_oof_f2": 0.08783100380281128,
+    "alert_threshold_from_train_oof_f2": 0.07639906620779532,
     "alert_recall": {
-      "k": 48,
+      "k": 59,
       "n": 91,
-      "value": 0.5274725274725275,
+      "value": 0.6483516483516484,
       "wilson95": [
-        0.4258757854999975,
-        0.6268436962464092
+        0.5460564927584927,
+        0.7386287086721032
       ]
     },
     "alert_precision": {
-      "k": 48,
-      "n": 291,
-      "value": 0.16494845360824742,
+      "k": 59,
+      "n": 413,
+      "value": 0.14285714285714285,
       "wilson95": [
-        0.12672606679824716,
-        0.2119018608754597
+        0.11239475157854761,
+        0.17990237039776186
       ]
     },
-    "alert_lift_over_random": 1.8198708507986858,
-    "alert_rate_share_of_test": 0.2898406374501992,
+    "alert_lift_over_random": 1.5761381475667189,
+    "alert_rate_share_of_test": 0.4113545816733068,
     "shap_global_mean_abs_fatal_risk": {
-      "Nature_of_Accident_B1": 0.086,
-      "Vehicle_Type_Involved_J_V1": 0.0425,
-      "chainage_km": 0.041,
-      "hour": 0.0302,
-      "month": 0.0245,
-      "dow": 0.02,
-      "Vehicle_Type_Involved_J_V2": 0.0131,
-      "Number_of_Vehicles": 0.0128,
-      "Intersection_Type_G": 0.0108,
-      "Accident_Location_A": 0.0094,
-      "Weather_Conditions_H": 0.0081,
-      "Road_Feature_E": 0.007,
-      "Road_Condition_F": 0.0056
+      "Weather_Conditions_H": 0.5561,
+      "Vehicle_Type_Involved_J_V2": 0.3349,
+      "chainage_km": 0.2601,
+      "Intersection_Type_G": 0.2372,
+      "Road_Condition_F": 0.2258,
+      "month": 0.2173,
+      "Vehicle_Type_Involved_J_V1": 0.2132,
+      "Nature_of_Accident_B1": 0.1758,
+      "hour": 0.1403,
+      "Accident_Location_A": 0.0738,
+      "Road_Feature_E": 0.0626,
+      "dow": 0.0563,
+      "Number_of_Vehicles": 0.0039
     },
     "calibration_note": "Sigmoid (Platt) calibration chosen because isotonic overfits small samples. Judge both the paired Brier CI vs constant prevalence and the monotonicity of the reliability quintiles."
   },
@@ -1418,5 +1425,5 @@
     }
   },
   "coordinates_present_columns": [],
-  "runtime_seconds": 170.4
+  "runtime_seconds": 137.4
 }
