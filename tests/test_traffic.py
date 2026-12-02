@@ -23,6 +23,7 @@ def test_features_use_only_past_data():
     h2.loc[h2["hour"] > t, "duration"] += 100.0
     alt = build_features(h2, require_target=False).set_index("origin")
     cols = [c for c in FEATURES if c != "route_id"]
+    # pyrefly: ignore[no-matching-overload]
     pd.testing.assert_series_equal(base.loc[t, cols].astype(float), alt.loc[t, cols].astype(float), check_names=False)
 
 
@@ -39,7 +40,8 @@ def test_target_is_future_duration_and_lags_are_past():
 def test_final_split_and_rolling_folds_are_chronological():
     f = build_features(hourly_frame(2500))
     dev, test, start = final_split(f, test_days=14)
-    assert dev["target_time"].max() <= start < test["target_time"].min()
+    assert bool(dev["target_time"].max() <= start)
+    assert bool(start < test["target_time"].min())
     dev = dev.reset_index(drop=True)
     folds = list(rolling_origin_folds(dev, n_folds=3, fold_days=14))
     assert len(folds) == 3

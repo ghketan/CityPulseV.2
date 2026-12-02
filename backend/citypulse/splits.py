@@ -4,7 +4,7 @@ from __future__ import annotations
 import pandas as pd
 
 
-def final_split(df: pd.DataFrame, test_days: int = 56):
+def final_split(df: pd.DataFrame, test_days: int = 56) -> tuple[pd.DataFrame, pd.DataFrame, pd.Timestamp]:
     """Dev = everything before the final `test_days`; Test = final block (used once)."""
     end = df["target_time"].max()
     test_start = end - pd.Timedelta(days=test_days)

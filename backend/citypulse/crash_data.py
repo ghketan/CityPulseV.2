@@ -81,7 +81,7 @@ def load(path=CRASH_CSV) -> pd.DataFrame:
     return df
 
 
-def prepare(df: pd.DataFrame):
+def prepare(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Return (frame with derived columns, report). Handles Excel serial dates and day-first date strings."""
     d = df.copy()
     d["date"], n_bad_year = _parse_dates(d["Date"])

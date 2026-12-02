@@ -41,7 +41,7 @@ def design(d: pd.DataFrame, cats, nums) -> pd.DataFrame:
     return X
 
 
-def time_split(d: pd.DataFrame):
+def time_split(d: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     """Per section, the latest calendar year is the test block; earlier years train.
 
     Rows with missing dates or unknown highway section (section < 0) are excluded so

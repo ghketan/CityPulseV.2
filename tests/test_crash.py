@@ -85,8 +85,8 @@ def test_time_split_excludes_unknown_section_rows_from_train():
         "section": [0, 0, -1],
     })
     train, test, _ = sv.time_split(df)
-    assert (train["section"] >= 0).all()
-    assert (test["section"] >= 0).all()
+    assert bool((train["section"] >= 0).all())
+    assert bool((test["section"] >= 0).all())
     assert 2018 not in train["year"].values
 
 
@@ -113,7 +113,7 @@ def test_hotspots_recover_planted_cluster_and_beat_random(prepared):
     seg = hs.find_segments(g)
     assert len(seg) >= 1
     hot = 144.4 + (249.0 - 144.4) * 0.3
-    assert ((seg["start_km"] <= hot + 0.5) & (seg["end_km"] >= hot - 0.5)).any()
+    assert bool(((seg["start_km"] <= hot + 0.5) & (seg["end_km"] >= hot - 0.5)).any())
     st = hs.stability(g)
     assert st and all(r["captured_share"] > r["random_expected_share"] for r in st if r["segments"])
 
@@ -127,7 +127,7 @@ def test_fixed_1km_bins_and_corridor_summary_recover_planted_hotspot(prepared):
     bins = hs.find_fixed_bins(g, bin_km=1.0, min_crashes=5)
     hot = 144.4 + (249.0 - 144.4) * 0.3
     assert len(bins) >= 1
-    assert ((bins["start_km"] <= hot) & (bins["end_km"] >= hot)).any()
+    assert bool(((bins["start_km"] <= hot) & (bins["end_km"] >= hot)).any())
     bst = hs.bin_stability(g, bin_km=1.0, top_k=10)
     assert bst and all(r["captured_share"] > r["random_expected_share"] for r in bst)
     pt = hs.severe_bin_permutation_test(g, bin_km=1.0, min_crashes=5, n_perm=50, seed=42)

@@ -1,4 +1,5 @@
 import joblib
+import pandas as pd
 import pytest
 from citypulse import crash_data as cd
 from citypulse import predict
@@ -31,11 +32,12 @@ def synthetic_crash_bundle(tmp_path_factory):
     cats, nums = sv.feature_columns(d, "report_time")
     Xtr = sv.design(train, cats, nums)
     yb_tr = (train["severity_code"] == "1").astype(int)
-    y3_tr = sv.encode_target(train["severity_code"], "3class")
+    y3_tr = sv.encode_target(pd.Series(train["severity_code"]), "3class")
     cal = CalibratedClassifierCV(
         sv.make_model("random_forest", cats, nums, {"n_estimators": 30, "min_samples_leaf": 3}),
         method="sigmoid",
         cv=2,
+    # pyrefly: ignore[bad-argument-type]
     ).fit(Xtr, yb_tr)
     mode_m = sv.make_model("random_forest", cats, nums, {"n_estimators": 30, "min_samples_leaf": 3}).fit(Xtr, y3_tr)
     return {
