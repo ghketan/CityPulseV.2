@@ -3,17 +3,17 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
-from citypulse import predict
+from citypulse import service
 
 from frontend.components import render_driver_chart, unavailable
-from frontend.loaders import parse_durations_input, read_csv_artifact, read_model
+from frontend.loaders import get_routes, get_traffic_bundle, get_traffic_predictions
 
 
 def render(traffic: dict | None) -> None:
     st.title("Travel-time forecast, 1 hour ahead (Historical replay)")
-    bundle = read_model("traffic_model.joblib")
-    routes = read_csv_artifact("routes.csv")
-    preds = read_csv_artifact("traffic_test_predictions.csv", parse_dates=("target_time",))
+    bundle = get_traffic_bundle()
+    routes = get_routes()
+    preds = get_traffic_predictions()
     if not bundle or routes is None or preds is None or traffic is None:
         unavailable("The traffic forecast artifacts", "Run `python -m citypulse.train_traffic`.")
         return
@@ -93,8 +93,7 @@ def render(traffic: dict | None) -> None:
 
     if st.button("Forecast"):
         try:
-            durations = parse_durations_input(txt)
-            out = predict.forecast_traffic(bundle, code, durations, last, dist)
+            out = service.forecast_from_text(bundle, code, txt, last, dist)
             m1, m2, m3 = st.columns(3)
             m1.metric("Forecast (1h ahead)", f"{out['predicted_minutes']:.1f} min", help=f"Target time: {out['target_time']}")
             m2.metric("90% empirical interval", f"{out['interval_90pct'][0]:.1f} – {out['interval_90pct'][1]:.1f} min")

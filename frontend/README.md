@@ -17,5 +17,6 @@ Modular Streamlit dashboard displaying saved artifacts from `artifacts/` and cal
 ## Running the Dashboard (PowerShell)
 ```powershell
 cd D:\Projects\CityPulseV.2\CityPulseV.2
-.\.venv\Scripts\streamlit.exe run frontend/app.py
+.\.venv\Scripts\python.exe run.py --check   # verify backend attachment
+.\.venv\Scripts\python.exe run.py           # start dashboard on http://localhost:8501
 ```

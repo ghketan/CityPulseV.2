@@ -5,8 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from frontend.components import render_corridor_strip_chart, unavailable
-from frontend.config import SECTION_CSV_TAG
-from frontend.loaders import read_csv_artifact
+from frontend.loaders import get_hotspot_bins, get_hotspot_segments
 
 
 def render(crash: dict | None) -> None:
@@ -29,8 +28,7 @@ def render(crash: dict | None) -> None:
             f"across {cs['active_1km_bins']} active 1-km bins. Judge segment severe rates against this baseline."
         )
 
-    tag = SECTION_CSV_TAG.get(sec)
-    bins_df = read_csv_artifact(f"hotspots_bins_{tag}.csv") if tag else None
+    bins_df = get_hotspot_bins(sec)
     if bins_df is None and "fixed_1km_bins" in h:
         bins_df = pd.DataFrame(h["fixed_1km_bins"]["top_by_count"])
     if bins_df is not None and len(bins_df) > 0:
@@ -73,10 +71,10 @@ def render(crash: dict | None) -> None:
             st.caption("Not enough prior years to evaluate bin stability.")
 
     st.subheader("Method 2: 1-D DBSCAN (eps = 0.5 km, min_samples = 5)")
-    seg_csv = read_csv_artifact(f"hotspots_{tag}.csv") if tag else None
+    seg_csv = get_hotspot_segments(sec)
     if seg_csv is not None and len(seg_csv) > 0:
         st.write(
-            f"{len(seg_csv)} segments found (full table loaded from `hotspots_{tag}.csv`). "
+            f"{len(seg_csv)} segments found (full table loaded via backend service). "
             "On dense corridors, fixed-radius DBSCAN chains crashes into multi-kilometre segments."
         )
         st.dataframe(seg_csv, width="stretch", hide_index=True)

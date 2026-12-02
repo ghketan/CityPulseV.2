@@ -1,7 +1,7 @@
-"""Static UI configuration derived from backend domain definitions for CityPulse frontend."""
+"""Static UI configuration derived from backend/citypulse/service.py."""
 from __future__ import annotations
 
-from citypulse.crash_data import CORRIDOR_SPECS
+from citypulse import service
 
 PAGES = [
     "Overview",
@@ -21,13 +21,13 @@ DOW_LABELS = {
     6: "Sunday (6)",
 }
 
-# Derived directly from backend/citypulse/crash_data.py CORRIDOR_SPECS so bounds cannot drift.
+_SPECS = service.get_corridor_specs()
 CORRIDOR_BOUNDS: dict[str, tuple[float, float, float]] = {
     name: (spec["min_km"], spec["max_km"], spec["default_km"])
-    for name, spec in CORRIDOR_SPECS.items()
+    for name, spec in _SPECS.items()
 }
 
-SECTION_CSV_TAG: dict[str, str] = {name: spec["csv_tag"] for name, spec in CORRIDOR_SPECS.items()}
+SECTION_CSV_TAG: dict[str, str] = {name: spec["csv_tag"] for name, spec in _SPECS.items()}
 
 SIDEBAR_DISCLAIMER = (
     "Historical replay only. Not live data. Academic demonstration, not an operational system."

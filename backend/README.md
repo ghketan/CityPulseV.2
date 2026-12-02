@@ -10,7 +10,8 @@ All data processing, feature engineering, model training, explainability, and va
 - `splits.py` — Chronological `final_split` and expanding-window `rolling_origin_folds`
 - `evaluation.py` — MAE, RMSE, macro-F1, congestion classes, day-block & row bootstraps, Wilson intervals
 - `explain.py` — Global and per-prediction SHAP (`TreeExplainer` / `LinearExplainer` / `CalibratedClassifierCV`) + reliability binning
-- `predict.py` — Validated inference API (`forecast_traffic`, `predict_fatal_risk`) consumed by `frontend/`
+- `predict.py` — Validated inference API (`forecast_traffic`, `predict_fatal_risk`, `parse_durations_input`)
+- `service.py` — Typed backend facade attaching `frontend/` to `backend/citypulse/` (artifact paths, health checks, predictions)
 
 ### Traffic Forecasting Pipeline (Bangalore, 13 routes)
 - `traffic_data.py` — Load, clean (`<= 120 km/h`), hourly snapping, quality report

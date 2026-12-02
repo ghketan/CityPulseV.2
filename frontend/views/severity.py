@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
-from citypulse import predict
+from citypulse import service
 
 from frontend.components import (
     render_driver_chart,
@@ -11,12 +11,12 @@ from frontend.components import (
     unavailable,
 )
 from frontend.config import CORRIDOR_BOUNDS, DOW_LABELS
-from frontend.loaders import read_model
+from frontend.loaders import get_crash_bundle
 
 
 def render(crash: dict | None) -> None:
     st.title("Post-crash triage: Fatal-risk screening score")
-    bundle = read_model("severity_model.joblib")
+    bundle = get_crash_bundle()
     if not bundle or not crash:
         unavailable(
             "The crash severity model",
@@ -64,7 +64,7 @@ def render(crash: dict | None) -> None:
     mode_model_name = crash.get("models", {}).get("report_time", {}).get("selected", {}).get("model", "3-class model")
     if st.button("Score"):
         try:
-            r = predict.predict_fatal_risk(bundle, vals)
+            r = service.score_crash(bundle, vals)
             m1, m2, m3 = st.columns(3)
             m1.metric("Fatal-risk probability (calibrated)", f"{r['fatal_risk_probability']:.1%}")
             m2.metric("Triage status", "Screening alert" if r["alert"] else "No alert", delta=f"Threshold {r['threshold']:.3f}")

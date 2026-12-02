@@ -22,9 +22,10 @@ python -m citypulse.fetch_data                         # downloads missing raw f
 python -m citypulse.train_traffic                      # about 2 min; writes artifacts/
 python -m citypulse.train_crash                         # writes crash models, calibration, SHAP stability & hotspots
 python -m pytest tests -q                               # pytest.ini configures backend + frontend + tests paths
-streamlit run frontend/app.py
+python run.py --check                                   # verify backend-frontend attachment & artifact status
+python run.py                                           # launches Streamlit dashboard (frontend/app.py)
 ```
-All backend modules live in `backend/citypulse/` and the modular Streamlit frontend lives in `frontend/` (`frontend/app.py`). Both the traffic and crash pipelines have been run and verified on the real datasets (see `RESULTS.md`).
+All backend modules live in `backend/citypulse/` (exposed via `backend/citypulse/service.py`) and the modular Streamlit frontend lives in `frontend/` (`frontend/app.py`). Both the traffic and crash pipelines have been run and verified on the real datasets (see `RESULTS.md`).
 
 ## Main limits (read before presenting)
 - Traffic values are Google Maps estimates in whole minutes, not sensor measurements. Results are for these 13 Bangalore routes.
