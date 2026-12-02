@@ -157,6 +157,52 @@
   outline-color: #94ADCE;
 }
 
+/* Collapsed sidebar icon-rail alignment (prevents overlap & centers every icon cleanly) */
+#app-sidebar[data-collapsed="true"] {
+  width: 5rem;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+#app-sidebar[data-collapsed="true"] .sidebar-label {
+  display: none;
+}
+
+#app-sidebar[data-collapsed="true"] #sidebar-brand-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+}
+
+#app-sidebar[data-collapsed="true"] nav {
+  align-items: center;
+  gap: 0.375rem;
+}
+
+#app-sidebar[data-collapsed="true"] .nav-link {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+  align-items: center;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+#app-sidebar[data-collapsed="true"] .nav-icon {
+  margin: 0;
+  font-size: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#app-sidebar[data-collapsed="true"] #sidebar-expert-row {
+  justify-content: center;
+}
+
 /* Mandatory prefers-reduced-motion override */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -101,15 +101,33 @@ function initShell() {
   const sidebar = document.getElementById('app-sidebar');
   const collapseBtn = document.getElementById('sidebar-collapse-btn');
   const collapseIcon = document.getElementById('sidebar-collapse-icon');
-  collapseBtn?.addEventListener('click', () => {
-    AppState.sidebarCollapsed = !AppState.sidebarCollapsed;
+
+  function applySidebarCollapsed(collapsed) {
+    AppState.sidebarCollapsed = Boolean(collapsed);
+    sidebar.setAttribute('data-collapsed', AppState.sidebarCollapsed ? 'true' : 'false');
     sidebar.classList.toggle('w-64', !AppState.sidebarCollapsed);
     sidebar.classList.toggle('w-20', AppState.sidebarCollapsed);
     if (collapseIcon) collapseIcon.textContent = AppState.sidebarCollapsed ? 'chevron_right' : 'chevron_left';
-    collapseBtn.setAttribute('aria-label', AppState.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar');
-    document.querySelectorAll('.sidebar-label').forEach((el) => {
-      el.classList.toggle('hidden', AppState.sidebarCollapsed);
-    });
+    const label = AppState.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    collapseBtn?.setAttribute('aria-label', label);
+    collapseBtn?.setAttribute('title', label);
+    try {
+      localStorage.setItem('citypulse_sidebar_collapsed', AppState.sidebarCollapsed ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }
+
+  try {
+    if (localStorage.getItem('citypulse_sidebar_collapsed') === '1') {
+      applySidebarCollapsed(true);
+    }
+  } catch {
+    // ignore
+  }
+
+  collapseBtn?.addEventListener('click', () => {
+    applySidebarCollapsed(!AppState.sidebarCollapsed);
   });
 
   // Mobile drawer toggle
@@ -120,7 +138,9 @@ function initShell() {
     if (isOpen) {
       closeMobileDrawer();
     } else {
-      sidebar.classList.remove('hidden');
+      sidebar.setAttribute('data-collapsed', 'false');
+      sidebar.classList.add('w-64');
+      sidebar.classList.remove('w-20', 'hidden');
       sidebar.classList.add('flex', 'fixed', 'inset-y-0', 'left-0');
       backdrop?.classList.remove('hidden');
       mobileMenuBtn.setAttribute('aria-expanded', 'true');

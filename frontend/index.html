@@ -151,7 +151,7 @@
     <aside id="app-sidebar" class="hidden lg:flex flex-col justify-between w-64 shrink-0 min-h-screen lg:sticky lg:top-0 lg:h-screen bg-light-surface dark:bg-dark-surface border-r border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg transition-all duration-ui-transition ease-ui-transition z-40 overflow-y-auto">
       <div class="flex flex-col gap-gutter-xl">
         <!-- Brand Header -->
-        <div class="flex items-center justify-between gap-gutter-sm">
+        <div id="sidebar-brand-row" class="flex items-center justify-between gap-gutter-sm">
           <a href="/" data-spa-link class="flex items-center gap-gutter-sm min-w-0">
             <span class="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary">
               <span class="material-symbols-outlined text-headline-md" aria-hidden="true">monitoring</span>
@@ -161,7 +161,7 @@
               <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-tight">Civic historical demos</span>
             </div>
           </a>
-          <button id="sidebar-collapse-btn" type="button" aria-label="Collapse sidebar" title="Collapse sidebar" class="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+          <button id="sidebar-collapse-btn" type="button" aria-label="Collapse sidebar" title="Collapse sidebar" class="hidden lg:inline-flex shrink-0 items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
             <span id="sidebar-collapse-icon" class="material-symbols-outlined text-title-md">chevron_left</span>
           </button>
         </div>
@@ -194,7 +194,7 @@
       <!-- Bottom Sidebar Controls -->
       <div class="flex flex-col gap-gutter-md pt-gutter-lg border-t border-light-outline-variant dark:border-dark-outline-variant">
         <!-- Expert Mode Switch -->
-        <div class="flex items-center justify-between gap-gutter-sm" title="Show technical metrics, model comparisons, SHAP details, and system commands">
+        <div id="sidebar-expert-row" class="flex items-center justify-between gap-gutter-sm" title="Show technical metrics, model comparisons, SHAP details, and system commands">
           <div class="sidebar-label flex flex-col">
             <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Expert mode</span>
             <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">ML &amp; SHAP stats</span>

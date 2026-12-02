@@ -226,20 +226,36 @@ export async function renderCrashTriage(container) {
               </span>
             </div>
 
-            <!-- Chart 3: Semi-Circular 3-Zone Risk Gauge -->
+            <!-- Chart 3: Semi-Circular 3-Zone Risk Gauge (Upgraded Blended Arc + Tapered Needle) -->
             <div class="flex flex-col items-center gap-gutter-xs">
-              <svg id="risk-gauge" viewBox="0 0 260 154" class="w-full max-w-xs h-auto" role="img" aria-label="Semi-circular fatality risk gauge">
-                <path d="M 30 130 A 100 100 0 0 1 48 73" fill="none" class="stroke-status-low" stroke-width="16" stroke-linecap="round"></path>
-                <path d="M 52 68 A 100 100 0 0 1 88 40" fill="none" class="stroke-status-mid" stroke-width="16"></path>
-                <path d="M 93 38 A 100 100 0 0 1 230 130" fill="none" class="stroke-status-high" stroke-width="16" stroke-linecap="round"></path>
-                <line x1="42" y1="62" x2="58" y2="78" class="stroke-light-on-surface dark:stroke-dark-on-surface" stroke-width="2.5"></line>
-                <text x="16" y="55" class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant" font-size="10">${threshPct}% alert</text>
-                <g id="gauge-needle" style="transform-origin: 130px 130px; transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);">
-                  <line x1="130" y1="130" x2="48" y2="130" class="stroke-light-on-surface dark:stroke-dark-on-surface" stroke-width="3" stroke-linecap="round"></line>
-                  <circle cx="130" cy="130" r="6" class="fill-light-on-surface dark:fill-dark-on-surface"></circle>
+              <svg id="risk-gauge" viewBox="0 0 280 176" class="w-full max-w-xs h-auto" role="img" aria-label="Semi-circular fatality risk gauge">
+                <defs>
+                  <linearGradient id="risk-gauge-gradient" gradientUnits="userSpaceOnUse" x1="48" y1="118" x2="232" y2="118">
+                    <stop offset="0%" stop-color="#0072B2"></stop>
+                    <stop offset="14%" stop-color="#B45309"></stop>
+                    <stop offset="35%" stop-color="#C2410C"></stop>
+                    <stop offset="100%" stop-color="#C2410C"></stop>
+                  </linearGradient>
+                </defs>
+                <!-- Soft background track -->
+                <path d="M 48 118 A 92 92 0 0 1 232 118" fill="none" class="stroke-light-surface-container dark:stroke-dark-surface-container" stroke-width="14" stroke-linecap="round"></path>
+                <!-- Continuous blended 3-zone gradient arc -->
+                <path id="arc-blended" d="M 48 118 A 92 92 0 0 1 232 118" fill="none" stroke="url(#risk-gauge-gradient)" stroke-width="14" stroke-linecap="round"></path>
+                <!-- Threshold tick at F2 alert cut-off -->
+                <line x1="71.8" y1="70.7" x2="54.5" y2="58.7" class="stroke-light-on-surface dark:stroke-dark-on-surface" stroke-width="2" stroke-linecap="round"></line>
+                <text x="48" y="53" text-anchor="end" class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-label" font-size="10" font-weight="500">${threshPct}% alert</text>
+                <!-- Scale anchors -->
+                <text x="48" y="138" text-anchor="middle" class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" font-size="10">0%</text>
+                <text x="232" y="138" text-anchor="middle" class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" font-size="10">40%+</text>
+                <!-- Refined tapered needle + pivot hub (sweeps above center readout, never overlapping text) -->
+                <g id="gauge-needle" style="transform-origin: 140px 118px; transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);">
+                  <polygon points="140,115 62,118 140,121" class="fill-light-on-surface dark:fill-dark-on-surface"></polygon>
+                  <circle cx="140" cy="118" r="7.5" class="fill-light-surface dark:fill-dark-surface stroke-light-on-surface dark:stroke-dark-on-surface" stroke-width="2.5"></circle>
+                  <circle cx="140" cy="118" r="2.5" class="fill-light-on-surface dark:fill-dark-on-surface"></circle>
                 </g>
-                <text id="gauge-pct-text" x="130" y="108" text-anchor="middle" class="fill-light-on-surface dark:fill-dark-on-surface font-display tabular-nums" font-size="28" font-weight="700">—</text>
-                <text x="130" y="124" text-anchor="middle" class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant" font-size="11">Calibrated fatal risk</text>
+                <!-- Center readout cleanly below the pivot hub -->
+                <text id="gauge-pct-text" x="140" y="152" text-anchor="middle" class="fill-light-on-surface dark:fill-dark-on-surface font-display tabular-nums" font-size="30" font-weight="700">—</text>
+                <text x="140" y="169" text-anchor="middle" class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-body" font-size="11">Calibrated fatal risk</text>
               </svg>
               <a href="/help?tab=glossary&q=calibrated" data-spa-link class="font-label text-label-sm text-light-primary dark:text-dark-primary underline underline-offset-2">What does calibrated mean?</a>
             </div>
@@ -270,9 +286,9 @@ export async function renderCrashTriage(container) {
             <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
               <button id="export-assessment-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors duration-micro ease-micro">
                 <span class="material-symbols-outlined text-body-md" aria-hidden="true">download</span>
-                <span>Download report</span>
+                <span>Export assessment</span>
               </button>
-              <button id="copy-scenario-btn" type="button" aria-label="Copy shareable scenario link" title="Copy shareable scenario link" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-primary-container">
+              <button id="copy-scenario-btn" type="button" aria-label="Copy shareable scenario link" title="Copy shareable scenario link" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-primary-container">
                 <span id="copy-scenario-icon" class="material-symbols-outlined text-title-md">link</span>
               </button>
             </div>
