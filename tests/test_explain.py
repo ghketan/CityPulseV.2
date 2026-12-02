@@ -32,7 +32,7 @@ def test_crash_global_and_local_shap_work_on_calibrated_models(tmp_path, kind, p
     d, _ = cd.prepare(cd.load(p))
     cats, nums = sv.feature_columns(d, "report_time")
     X = sv.design(d, cats, nums)
-    y = (d["severity_code"] == "1").astype(int)
+    y = np.asarray(d["severity_code"] == "1", dtype=int)
     cal = CalibratedClassifierCV(sv.make_model(kind, cats, nums, params), method="sigmoid", cv=2).fit(X, y)
 
     bg = X.iloc[:40]
@@ -53,8 +53,11 @@ def test_crash_global_and_local_shap_work_on_calibrated_models(tmp_path, kind, p
 
 def test_traffic_global_and_local_shap():
     rng = np.random.default_rng(0)
-    X = pd.DataFrame({"f1": rng.normal(0, 1, 80), "f2": rng.normal(0, 1, 80), "f3": rng.normal(0, 1, 80)})
-    y = 3.0 * X["f1"] - 0.5 * X["f2"] + rng.normal(0, 0.1, 80)
+    f1 = rng.normal(0, 1, 80)
+    f2 = rng.normal(0, 1, 80)
+    f3 = rng.normal(0, 1, 80)
+    X = pd.DataFrame({"f1": f1, "f2": f2, "f3": f3})
+    y = 3.0 * f1 - 0.5 * f2 + rng.normal(0, 0.1, 80)
     m = lgb.LGBMRegressor(n_estimators=20, num_leaves=7, random_state=0, verbose=-1).fit(X, y)
     g = explain.global_shap_traffic(m, X, ["f1", "f2", "f3"])
     assert next(iter(g)) == "f1"

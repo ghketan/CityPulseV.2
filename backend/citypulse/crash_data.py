@@ -5,6 +5,8 @@ from the authors' script, not from the file itself.
 """
 from __future__ import annotations
 
+from typing import TypedDict
+
 import numpy as np
 import pandas as pd
 
@@ -34,8 +36,15 @@ SECTION_NAMES = {0: "NH-9 Pune-Solapur", 1: "NH-2 Barwa-Adda-Panagarh"}
 VALID_YEAR_MIN, VALID_YEAR_MAX = 2000, 2025
 # Documented corridor bounds with a small buffer (NH-9 km 144-252; NH-2 km 398-521); catches meter typos & 574.1 stray.
 VALID_CHAINAGE_RANGES = ((140.0, 260.0), (390.0, 530.0))
+class CorridorSpec(TypedDict):
+    min_km: float
+    max_km: float
+    default_km: float
+    csv_tag: str
+
+
 # Single source of truth for corridor bounds, UI default midpoints, and hotspot artifact tags.
-CORRIDOR_SPECS = {
+CORRIDOR_SPECS: dict[str, CorridorSpec] = {
     SECTION_NAMES[0]: {"min_km": 140.0, "max_km": 260.0, "default_km": 195.0, "csv_tag": "nh9"},
     SECTION_NAMES[1]: {"min_km": 390.0, "max_km": 530.0, "default_km": 455.0, "csv_tag": "nh2"},
 }

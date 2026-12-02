@@ -85,8 +85,9 @@ def run(csv_path=CRASH_CSV, out_dir=ARTIFACTS, save_model=True) -> dict:
         bin_board = sv.select_model(["logreg", "random_forest", "hist_gbm", "lightgbm", "voting_ensemble"], cats, nums, Xtr, yb_tr)
         bin_best = bin_board[0]
         cal_est = lambda: CalibratedClassifierCV(sv.make_model(bin_best["model"], cats, nums, bin_best["params"]), method="sigmoid", cv=3)
-        raw_m = sv.make_model(bin_best["model"], cats, nums, bin_best["params"]).fit(Xtr, yb_tr)
-        cal = cal_est().fit(Xtr, yb_tr)
+        yb_tr_arr = np.asarray(yb_tr, dtype=int)
+        raw_m = sv.make_model(bin_best["model"], cats, nums, bin_best["params"]).fit(Xtr, yb_tr_arr)
+        cal = cal_est().fit(Xtr, yb_tr_arr)
         p_raw, p_cal = raw_m.predict_proba(Xte)[:, 1], cal.predict_proba(Xte)[:, 1]
         p_base = np.full(len(yb_te), yb_tr.mean())
         oof = cross_val_predict(cal_est(), Xtr, yb_tr,
