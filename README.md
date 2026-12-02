@@ -21,11 +21,10 @@ export PYTHONPATH=backend                              # PowerShell: $env:PYTHON
 python -m citypulse.fetch_data                         # downloads missing raw files & verifies SHA-256 / MD5
 python -m citypulse.train_traffic                      # about 2 min; writes artifacts/
 python -m citypulse.train_crash                         # writes crash models, calibration, SHAP stability & hotspots
-python -m pytest tests -q                               # pytest.ini configures backend + frontend + tests paths
-python run.py --check                                   # verify backend-frontend attachment & artifact status
-python run.py                                           # launches Streamlit dashboard (frontend/app.py)
+python -m pytest tests -q                               # pytest.ini configures backend + tests paths
+python run.py                                           # launches the Stitch web UI + Starlette API at http://127.0.0.1:8000
 ```
-All backend modules live in `backend/citypulse/` (exposed via `backend/citypulse/service.py`) and the modular Streamlit frontend lives in `frontend/` (`frontend/app.py`). Both the traffic and crash pipelines have been run and verified on the real datasets (see `RESULTS.md`).
+The full web app combines the Starlette REST API (`backend/citypulse/api.py`, wrapping `backend/citypulse/service.py`) with the Stitch-designed SPA in `frontend/` (following [`FRONTEND_SPEC.md`](FRONTEND_SPEC.md)). Both the traffic and crash pipelines have been run and verified on the real datasets (see `RESULTS.md`).
 
 ## Main limits (read before presenting)
 - Traffic values are Google Maps estimates in whole minutes, not sensor measurements. Results are for these 13 Bangalore routes.

@@ -1,0 +1,616 @@
+"""Thin Starlette web API + static SPA server wrapping `backend/citypulse/service.py`.
+
+Exposes the REST contract defined in `FRONTEND_SPEC.md` and serves the Stitch-based
+frontend from `frontend/` on the same origin (zero CORS issues, zero duplicate ML logic).
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
+
+from . import codebook, paths, service
+
+FRONTEND_DIR = paths.ROOT / "frontend"
+ASSETS_DIR = FRONTEND_DIR / "assets"
+
+# Lightweight mtime/size-keyed artifact cache so retrained artifacts reload automatically.
+_CACHE: dict[str, tuple[tuple[int, int] | None, Any]] = {}
+
+
+def _clean_value(val: Any) -> Any:
+    """Recursively convert NaN/Inf/numpy/pandas scalars into strict JSON-safe primitives."""
+    if isinstance(val, dict):
+        return {str(k): _clean_value(v) for k, v in val.items()}
+    if isinstance(val, (list, tuple)):
+        return [_clean_value(v) for v in val]
+    if isinstance(val, pd.Timestamp):
+        return val.isoformat()
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, float):
+        if math.isnan(val) or math.isinf(val):
+            return None
+        return val
+    if hasattr(val, "item") and callable(val.item):
+        return _clean_value(val.item())
+    if pd.isna(val) if not isinstance(val, (str, bytes)) else False:
+        return None
+    return val
+
+
+def _json_ok(payload: Any, status_code: int = 200) -> JSONResponse:
+    return JSONResponse(_clean_value(payload), status_code=status_code)
+
+
+def _json_error(message: str, status_code: int = 400, detail: Any = None) -> JSONResponse:
+    body: dict[str, Any] = {"error": message}
+    if detail is not None:
+        body["detail"] = _clean_value(detail)
+    return JSONResponse(body, status_code=status_code)
+
+
+def _cached_load(key: str, path: Path, loader) -> Any:
+    sig = service.file_signature(path)
+    if sig is None:
+        _CACHE.pop(key, None)
+        return None
+    cached = _CACHE.get(key)
+    if cached is not None and cached[0] == sig:
+        return cached[1]
+    data = loader(path)
+    if data is not None:
+        _CACHE[key] = (sig, data)
+    return data
+
+
+def _artifacts_dir(request: Request) -> Path:
+    custom = getattr(request.app.state, "artifacts_dir", None)
+    return Path(custom) if custom is not None else paths.ARTIFACTS
+
+
+def _get_json(adir: Path, key: str) -> dict[str, Any] | None:
+    p = service.artifact_path(service.ARTIFACT_FILES[key], adir)
+    return _cached_load(f"{adir}:{key}", p, service.load_json)
+
+
+def _get_csv(adir: Path, filename: str, parse_dates: tuple[str, ...] | None = None) -> pd.DataFrame | None:
+    p = service.artifact_path(filename, adir)
+    return _cached_load(f"{adir}:csv:{filename}", p, lambda fp: service.load_csv(fp, parse_dates=parse_dates))
+
+
+def _get_joblib(adir: Path, key: str) -> dict[str, Any] | None:
+    p = service.artifact_path(service.ARTIFACT_FILES[key], adir)
+    return _cached_load(f"{adir}:{key}", p, service.load_joblib)
+
+
+def _slugify_preset(title: str) -> str:
+    low = title.lower()
+    if "pedestrian" in low or "night" in low:
+        return "night-pedestrian"
+    if "rear-end" in low or "daytime" in low:
+        return "day-rearend"
+    if "fog" in low or "overturn" in low:
+        return "fog-overturn"
+    return "".join(ch if ch.isalnum() else "-" for ch in low).strip("-")
+
+
+async def api_health(request: Request) -> Response:
+    adir = _artifacts_dir(request)
+    return _json_ok(service.health_status(adir))
+
+
+async def api_summary(request: Request) -> Response:
+    adir = _artifacts_dir(request)
+    health = service.health_status(adir)
+    t_res = _get_json(adir, "traffic_results")
+    c_res = _get_json(adir, "crash_results")
+    routes_df = _get_csv(adir, service.ARTIFACT_FILES["routes"])
+    return _json_ok({
+        "health": health,
+        "traffic": t_res,
+        "crash": c_res,
+        "n_routes": len(routes_df) if routes_df is not None else 0,
+        "codebook_source": codebook.CODEBOOK_SOURCE,
+    })
+
+
+async def api_traffic_routes(request: Request) -> Response:
+    adir = _artifacts_dir(request)
+    routes_df = _get_csv(adir, service.ARTIFACT_FILES["routes"])
+    preds_df = _get_csv(adir, service.ARTIFACT_FILES["traffic_predictions"], parse_dates=("origin", "target_time"))
+    if routes_df is None or preds_df is None:
+        return _json_error(
+            "Traffic forecast artifacts are not ready yet. Run `python -m citypulse.train_traffic` first.",
+            status_code=503,
+        )
+
+    valid_preds = preds_df.dropna(subset=["target_time"]).copy()
+    valid_preds["date_str"] = valid_preds["target_time"].dt.strftime("%Y-%m-%d")
+    valid_preds["hour_int"] = valid_preds["target_time"].dt.hour
+
+    routes_out: list[dict[str, Any]] = []
+    for _, row in routes_df.iterrows():
+        rc = str(row["route_code"])
+        sub = valid_preds[valid_preds["route_code"] == rc].sort_values("target_time")
+        dates_map: dict[str, list[int]] = {}
+        for dt_str, grp in sub.groupby("date_str", sort=True):
+            dates_map[str(dt_str)] = sorted({int(h) for h in grp["hour_int"].tolist()})
+        dates_sorted = sorted(dates_map.keys())
+        default_date = dates_sorted[-1] if dates_sorted else None
+        # Choose a busy evening/peak reading on the default date if available, else the last hour.
+        default_hour = None
+        peak_time = None
+        if len(sub):
+            served_col = "served" if "served" in sub.columns else "target"
+            peak_row = sub.loc[sub[served_col].idxmax()]
+            peak_time = {
+                "date": peak_row["target_time"].strftime("%Y-%m-%d"),
+                "hour": int(peak_row["target_time"].hour),
+                "target_time": peak_row["target_time"].isoformat(),
+                "minutes": float(peak_row[served_col]),
+            }
+            if default_date and dates_map.get(default_date):
+                hrs = dates_map[default_date]
+                default_hour = 18 if 18 in hrs else hrs[-1]
+
+        routes_out.append({
+            "route_code": rc,
+            "label_short": str(row.get("label_short", rc)),
+            "label_full": str(row.get("label_full", rc)),
+            "median_distance_km": float(row["median_distance_km"]) if pd.notna(row.get("median_distance_km")) else 10.0,
+            "min_date": dates_sorted[0] if dates_sorted else None,
+            "max_date": dates_sorted[-1] if dates_sorted else None,
+            "default_date": default_date,
+            "default_hour": default_hour,
+            "peak_moment": peak_time,
+            "available_hours_by_date": dates_map,
+        })
+
+    return _json_ok({"routes": routes_out})
+
+
+async def api_traffic_replay(request: Request) -> Response:
+    adir = _artifacts_dir(request)
+    bundle = _get_joblib(adir, "traffic_model")
+    preds_df = _get_csv(adir, service.ARTIFACT_FILES["traffic_predictions"], parse_dates=("origin", "target_time"))
+    routes_df = _get_csv(adir, service.ARTIFACT_FILES["routes"])
+    t_res = _get_json(adir, "traffic_results")
+    if bundle is None or preds_df is None or routes_df is None:
+        return _json_error("Traffic model artifacts are unavailable.", status_code=503)
+
+    route_code = request.query_params.get("route_code", "").strip()
+    target_time_raw = request.query_params.get("target_time", "").strip()
+    window = request.query_params.get("window", "3d").strip().lower()
+
+    if not route_code:
+        route_code = str(routes_df["route_code"].iloc[0])
+
+    route_match = routes_df[routes_df["route_code"] == route_code]
+    if len(route_match) == 0:
+        return _json_error(f"Unknown Bangalore route: {route_code!r}", status_code=400)
+    route_row = route_match.iloc[0]
+    dist_km = float(route_row["median_distance_km"]) if pd.notna(route_row.get("median_distance_km")) else 10.0
+
+    sub = preds_df.dropna(subset=["target_time"])
+    sub = sub[sub["route_code"] == route_code].sort_values("target_time")
+    if len(sub) == 0:
+        return _json_error(f"No stored replay readings found for route {route_code!r}.", status_code=404)
+
+    if target_time_raw:
+        try:
+            target_ts = pd.Timestamp(target_time_raw)
+        except (TypeError, ValueError):
+            return _json_error(f"Invalid target_time: {target_time_raw!r}", status_code=400)
+    else:
+        target_ts = sub["target_time"].iloc[-1]
+
+    # If exact hour isn't stored, snap to nearest reading on the same date or error cleanly.
+    if len(sub[sub["target_time"] == target_ts]) == 0:
+        same_day = sub[sub["target_time"].dt.date == target_ts.date()]
+        if len(same_day) > 0:
+            nearest_idx = (same_day["target_time"] - target_ts).abs().idxmin()
+            target_ts = same_day.loc[nearest_idx, "target_time"]
+        else:
+            return _json_error(f"No stored replay reading for route {route_code} at {target_ts}.", status_code=404)
+
+    try:
+        replay = service.replay_traffic_moment(bundle, preds_df, route_code, target_ts, dist_km, lookback_hours=12)
+    except ValueError as exc:
+        return _json_error(str(exc), status_code=400)
+
+    hist_records = [
+        {"time": pd.Timestamp(r["time"]).isoformat(), "hour_label": pd.Timestamp(r["time"]).strftime("%H:%M"), "minutes": float(r["minutes"])}
+        for _, r in replay["history"].iterrows()
+    ]
+
+    # Expert multi-week comparison series ending at target_ts.
+    window_days = {"3d": 3, "1w": 7, "2w": 14, "8w": 56}.get(window, 3)
+    start_ts = target_ts - pd.Timedelta(days=window_days)
+    win_df = sub[(sub["target_time"] >= start_ts) & (sub["target_time"] <= target_ts)].copy()
+    # Downsample gracefully if 8w (> 300 points) to keep SVG snappy while preserving peaks.
+    if len(win_df) > 240:
+        step = max(1, len(win_df) // 240)
+        win_df = win_df.iloc[::step]
+
+    model_cols = [
+        c for c in ("served", "persistence", "typical_by_hour", "ensemble_l1", "hist_gbm_l1", "lightgbm_l1", "lightgbm")
+        if c in win_df.columns
+    ]
+    series_rows = []
+    for _, r in win_df.iterrows():
+        item: dict[str, Any] = {
+            "time": pd.Timestamp(r["target_time"]).isoformat(),
+            "actual": float(r["target"]) if pd.notna(r["target"]) else None,
+        }
+        for mc in model_cols:
+            item[mc] = float(r[mc]) if pd.notna(r[mc]) else None
+        series_rows.append(item)
+
+    # Enrich drivers with plain-English feature labels.
+    drivers_out = []
+    for d in replay["drivers"]:
+        feat = str(d.get("feature", ""))
+        drivers_out.append({
+            "feature": feat,
+            "label": codebook.traffic_feature_label(feat),
+            "value": d.get("value"),
+            "shap_impact": float(d.get("shap_impact", 0.0)),
+        })
+
+    # Find highest-congestion hour on the current date for "Jump to peak hour".
+    day_sub = sub[sub["target_time"].dt.date == target_ts.date()]
+    served_col = "served" if "served" in day_sub.columns else "target"
+    day_peak_hour = int(day_sub.loc[day_sub[served_col].idxmax(), "target_time"].hour) if len(day_sub) else int(target_ts.hour)
+
+    return _json_ok({
+        "route_code": route_code,
+        "label_short": str(route_row.get("label_short", route_code)),
+        "label_full": str(route_row.get("label_full", route_code)),
+        "distance_km": dist_km,
+        "target_time": replay["target_time"].isoformat(),
+        "origin_time": replay["origin_time"].isoformat(),
+        "date": replay["target_time"].strftime("%Y-%m-%d"),
+        "hour": int(replay["target_time"].hour),
+        "day_of_week": int(replay["target_time"].day_of_week),
+        "day_peak_hour": day_peak_hour,
+        "predicted_minutes": replay["predicted_minutes"],
+        "interval_90pct": replay["interval_90pct"],
+        "actual_minutes": replay["actual_minutes"],
+        "persistence_minutes": replay["persistence_minutes"],
+        "typical_minutes": replay["typical_minutes"],
+        "free_flow_minutes": replay["free_flow_minutes"],
+        "delay_index": replay["delay_index"],
+        "status": replay["status"],
+        "history": hist_records,
+        "drivers": drivers_out,
+        "why_sentences": replay["why_sentences"],
+        "served_model": t_res.get("served_model") if isinstance(t_res, dict) else "lightgbm_l1_cat",
+        "expert_window": window,
+        "expert_models": model_cols,
+        "expert_series": series_rows,
+        "shap_global": t_res.get("shap_global_mean_abs", {}) if isinstance(t_res, dict) else {},
+    })
+
+
+async def api_traffic_profile(request: Request) -> Response:
+    adir = _artifacts_dir(request)
+    prof_df = _get_csv(adir, service.ARTIFACT_FILES["traffic_profile"])
+    if prof_df is None:
+        return _json_error("Traffic profile (`traffic_profile.csv`) is not available yet.", status_code=503)
+
+    route_code = request.query_params.get("route_code", "").strip()
+    if route_code:
+        sub = prof_df[prof_df["route_code"] == route_code]
+    else:
+        sub = prof_df
+    if len(sub) == 0:
+        return _json_error(f"No usual-pattern profile found for route {route_code!r}.", status_code=404)
+
+    cells = [
+        {
+            "dow": int(r["dow"]),
+            "hour": int(r["hour"]),
+            "median_minutes": float(r["median_minutes"]),
+            "mean_minutes": float(r["mean_minutes"]),
+            "n": int(r["n"]),
+        }
+        for _, r in sub.iterrows()
+    ]
+    return _json_ok({"route_code": route_code, "cells": cells})
+
+
+async def api_traffic_forecast(request: Request) -> Response:
+    adir = _artifacts_dir(request)
+    bundle = _get_joblib(adir, "traffic_model")
+    if bundle is None:
+        return _json_error("Traffic model artifact is unavailable.", status_code=503)
+
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("Request body must be valid JSON.", status_code=400)
+
+    if not isinstance(payload, dict):
+        return _json_error("Request body must be a JSON object.", status_code=400)
+
+    try:
+        out = service.forecast_from_text(
+            bundle=bundle,
+            route_code=str(payload.get("route_code", "")),
+            durations_text=str(payload.get("durations_text", "")),
+            last_hour=str(payload.get("last_hour", "2026-11-18 17:00")),
+            distance_km=float(payload.get("distance_km", 10.0)),
+            top_drivers=int(payload.get("top_drivers", 5)),
+        )
+    except (ValueError, TypeError) as exc:
+        return _json_error(str(exc), status_code=400)
+
+    ff = float(bundle["free_flow"][str(payload.get("route_code"))])
+    delay = float(out["delay_index"])
+    status_name = "Smooth" if delay < 1.3 else ("Slowing" if delay < 1.7 else "Heavy")
+    drivers_out = [
+        {
+            "feature": str(d.get("feature", "")),
+            "label": codebook.traffic_feature_label(str(d.get("feature", ""))),
+            "value": d.get("value"),
+            "shap_impact": float(d.get("shap_impact", 0.0)),
+        }
+        for d in out["drivers"]
+    ]
+    return _json_ok({
+        **out,
+        "status": status_name,
+        "free_flow_minutes": ff,
+        "drivers": drivers_out,
+        "why_sentences": service.explain_traffic_in_words(out["drivers"]),
+    })
+
+
+async def api_crash_metadata(request: Request) -> Response:
+    adir = _artifacts_dir(request)
+    bundle = _get_joblib(adir, "crash_model")
+    c_res = _get_json(adir, "crash_results")
+    if bundle is None:
+        return _json_error(
+            "Crash severity model artifact is unavailable. Run `python -m citypulse.train_crash` first.",
+            status_code=503,
+        )
+
+    corridors = []
+    for section_name, spec in service.get_corridor_specs().items():
+        corridors.append({
+            "section": section_name,
+            "tag": spec["csv_tag"],
+            "min_km": spec["min_km"],
+            "max_km": spec["max_km"],
+            "default_km": spec["default_km"],
+        })
+
+    fields: dict[str, dict[str, Any]] = {}
+    for col in bundle["cats"]:
+        raw_codes = list(bundle["categories"].get(col, []))
+        options = [
+            {
+                "code": code,
+                "label": codebook.format_crash_value(col, code),
+                "documented": codebook.is_documented_code(col, code),
+            }
+            for code in raw_codes
+        ]
+        fields[col] = {
+            "label": codebook.crash_column_label(col),
+            "options": options,
+        }
+
+    presets = []
+    for title, spec in codebook.CRASH_PRESETS.items():
+        section = spec["section"]
+        corr = service.get_corridor_specs().get(section)
+        presets.append({
+            "slug": _slugify_preset(title),
+            "title": title,
+            "section": section,
+            "corridor_tag": corr["csv_tag"] if corr else "nh2",
+            "values": dict(spec["values"]),
+        })
+
+    fatal_meta = c_res.get("fatal_risk", {}) if isinstance(c_res, dict) else {}
+    return _json_ok({
+        "corridors": corridors,
+        "fields": fields,
+        "presets": presets,
+        "threshold": float(bundle["threshold"]),
+        "prevalence": float(fatal_meta.get("test_fatal_prevalence", 0.0906)),
+        "served_model": fatal_meta.get("selected_binary_model", {}).get("model", "voting_ensemble"),
+        "brier_diff": fatal_meta.get("brier_diff_calibrated_minus_baseline"),
+        "codebook_source": codebook.CODEBOOK_SOURCE,
+    })
+
+
+async def api_crash_score(request: Request) -> Response:
+    adir = _artifacts_dir(request)
+    bundle = _get_joblib(adir, "crash_model")
+    c_res = _get_json(adir, "crash_results")
+    if bundle is None:
+        return _json_error("Crash severity model artifact is unavailable.", status_code=503)
+
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("Request body must be valid JSON.", status_code=400)
+    if not isinstance(payload, dict):
+        return _json_error("Request body must be a JSON object.", status_code=400)
+
+    try:
+        out = service.score_crash(bundle, payload, top_drivers=int(payload.get("top_drivers", 6)))
+    except (ValueError, TypeError) as exc:
+        return _json_error(str(exc), status_code=400)
+
+    fatal_meta = c_res.get("fatal_risk", {}) if isinstance(c_res, dict) else {}
+    prevalence = fatal_meta.get("test_fatal_prevalence")
+    band = service.risk_band(out["fatal_risk_probability"], out["threshold"], prevalence=prevalence)
+    factors = service.explain_crash_in_words(out["drivers"], max_items=4)
+
+    section_name = out.get("section")
+    corridor_tag = None
+    if section_name and section_name in service.get_corridor_specs():
+        corridor_tag = service.get_corridor_specs()[section_name]["csv_tag"]
+
+    drivers_out = []
+    for d in out["drivers"]:
+        feat = str(d.get("feature", ""))
+        raw_val = d.get("value")
+        val_label = (
+            codebook.format_crash_value(feat, raw_val)
+            if feat in codebook.CRASH_CODE_LABELS
+            else (f"km {float(raw_val):.1f}" if feat == "chainage_km" and raw_val is not None else str(raw_val))
+        )
+        drivers_out.append({
+            "feature": feat,
+            "label": codebook.crash_column_label(feat),
+            "value": raw_val,
+            "value_label": val_label,
+            "shap_impact": float(d.get("shap_impact", 0.0)),
+        })
+
+    return _json_ok({
+        **out,
+        "corridor_tag": corridor_tag,
+        "band": band,
+        "factor_items": factors,
+        "drivers": drivers_out,
+        "expert": {
+            "served_model": fatal_meta.get("selected_binary_model", {}).get("model", "voting_ensemble"),
+            "brier_uncalibrated": fatal_meta.get("brier_uncalibrated"),
+            "brier_calibrated": fatal_meta.get("brier_sigmoid_calibrated"),
+            "brier_diff": fatal_meta.get("brier_diff_calibrated_minus_baseline"),
+            "shap_global": fatal_meta.get("shap_global_mean_abs_fatal_risk", {}),
+            "shap_fold_stability": fatal_meta.get("shap_fold_stability", {}),
+        },
+    })
+
+
+async def api_hotspots(request: Request) -> Response:
+    adir = _artifacts_dir(request)
+    tag = request.path_params.get("tag", "").lower().strip()
+    section_match = None
+    for sec, spec in service.get_corridor_specs().items():
+        if spec["csv_tag"] == tag:
+            section_match = sec
+            break
+    if section_match is None:
+        return _json_error(f"Unknown highway tag {tag!r}. Use 'nh9' or 'nh2'.", status_code=404)
+
+    c_res = _get_json(adir, "crash_results")
+    bins_name = service.hotspot_bins_filename(section_match)
+    segs_name = service.hotspot_segments_filename(section_match)
+    bins_df = _get_csv(adir, bins_name) if bins_name else None
+    segs_df = _get_csv(adir, segs_name) if segs_name else None
+    if c_res is None or bins_df is None:
+        return _json_error("Highway hotspot artifacts are unavailable.", status_code=503)
+
+    hs_all = c_res.get("hotspots", {})
+    hs_sec = hs_all.get(section_match, {})
+    bins_records = [
+        {
+            "start_km": float(r["start_km"]),
+            "end_km": float(r["end_km"]),
+            "km": round(float(r["start_km"])),
+            "crashes": int(r["crashes"]),
+            "severe": int(r["severe"]),
+            "severe_rate": float(r["severe_rate"]),
+            "severe_rate_low95": float(r["severe_rate_low95"]),
+            "above_corridor_severe_rate": bool(r["above_corridor_severe_rate"]),
+        }
+        for _, r in bins_df.sort_values("start_km").iterrows()
+    ]
+    segs_records = (
+        [
+            {
+                "start_km": float(r["start_km"]),
+                "end_km": float(r["end_km"]),
+                "length_km": float(r["length_km"]),
+                "crashes": int(r["crashes"]),
+                "severe": int(r["severe"]),
+                "severe_rate": float(r["severe_rate"]),
+                "severe_rate_low95": float(r["severe_rate_low95"]),
+            }
+            for _, r in segs_df.iterrows()
+        ]
+        if segs_df is not None
+        else []
+    )
+
+    # Also return compact summary for the other corridor so Expert multiple-testing compares both cleanly.
+    all_testing = {
+        sec: {
+            "tag": service.get_corridor_specs()[sec]["csv_tag"],
+            "corridor_summary": hs_all.get(sec, {}).get("corridor_summary", {}),
+            "severity_permutation_test": hs_all.get(sec, {}).get("fixed_1km_bins", {}).get("severity_permutation_test", {}),
+            "stability_top10": hs_all.get(sec, {}).get("fixed_1km_bins", {}).get("stability_top10", []),
+        }
+        for sec in service.get_corridor_specs()
+        if sec in hs_all
+    }
+
+    return _json_ok({
+        "tag": tag,
+        "section": section_match,
+        "corridor_spec": service.get_corridor_specs()[section_match],
+        "corridor_summary": hs_sec.get("corridor_summary", {}),
+        "fixed_1km_bins": hs_sec.get("fixed_1km_bins", {}),
+        "dbscan_stability": hs_sec.get("stability", []),
+        "bins": bins_records,
+        "segments": segs_records,
+        "all_corridors_audit": all_testing,
+    })
+
+
+async def serve_spa(request: Request) -> Response:
+    index_path = FRONTEND_DIR / "index.html"
+    if not index_path.exists():
+        return JSONResponse({"error": "frontend/index.html not found"}, status_code=404)
+    return FileResponse(index_path, media_type="text/html; charset=utf-8")
+
+
+async def api_not_found(request: Request) -> Response:
+    return _json_error(f"Unknown API endpoint: {request.url.path}", status_code=404)
+
+
+def create_app(artifacts_dir: Path | None = None) -> Starlette:
+    """Create the CityPulse Starlette ASGI application."""
+    routes: list = [
+        Route("/api/v1/health", api_health, methods=["GET"]),
+        Route("/api/v1/summary", api_summary, methods=["GET"]),
+        Route("/api/v1/traffic/routes", api_traffic_routes, methods=["GET"]),
+        Route("/api/v1/traffic/replay", api_traffic_replay, methods=["GET"]),
+        Route("/api/v1/traffic/profile", api_traffic_profile, methods=["GET"]),
+        Route("/api/v1/traffic/forecast", api_traffic_forecast, methods=["POST"]),
+        Route("/api/v1/crash/metadata", api_crash_metadata, methods=["GET"]),
+        Route("/api/v1/crash/score", api_crash_score, methods=["POST"]),
+        Route("/api/v1/hotspots/{tag:str}", api_hotspots, methods=["GET"]),
+        Route("/api/{rest:path}", api_not_found),
+    ]
+    if ASSETS_DIR.exists():
+        routes.append(Mount("/assets", app=StaticFiles(directory=str(ASSETS_DIR)), name="assets"))
+
+    # Serve the SPA shell for all 5 frontend routes.
+    for spa_path in ("/", "/traffic", "/crash-triage", "/stretches", "/help"):
+        routes.append(Route(spa_path, serve_spa, methods=["GET"]))
+
+    app = Starlette(routes=routes)
+    if artifacts_dir is not None:
+        app.state.artifacts_dir = artifacts_dir
+    return app
+
+
+app = create_app()

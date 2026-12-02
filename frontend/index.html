@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CityPulse — Civic Historical Demos</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    globalThis.tailwind = globalThis.tailwind || {};
+    globalThis.tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'midnight-navy': '#0D1B2A',
+            'slate-navy': '#1B263B',
+            'steel-blue': '#415A77',
+            'muted-sage': '#778D7A',
+            'warm-sand': '#D4C4A8',
+            'warm-ivory': '#F4F1DE',
+            'status-low': '#0072B2',
+            'on-status-low': '#FFFFFF',
+            'status-low-soft': '#E0F2FE',
+            'on-status-low-soft': '#075985',
+            'status-mid': '#B45309',
+            'on-status-mid': '#FFFFFF',
+            'status-mid-soft': '#FEF3C7',
+            'on-status-mid-soft': '#92400E',
+            'status-high': '#C2410C',
+            'on-status-high': '#FFFFFF',
+            'status-high-soft': '#FFEDD5',
+            'on-status-high-soft': '#9A3412',
+            'status-info': '#415A77',
+            'on-status-info': '#FFFFFF',
+            'light-primary': '#415A77',
+            'light-on-primary': '#FFFFFF',
+            'light-primary-container': '#E9F1FF',
+            'light-on-primary-container': '#17324D',
+            'light-secondary': '#4E6352',
+            'light-on-secondary': '#FFFFFF',
+            'light-secondary-container': '#DFF7E1',
+            'light-on-secondary-container': '#213526',
+            'light-tertiary': '#695D46',
+            'light-on-tertiary': '#FFFFFF',
+            'light-tertiary-container': '#F4F1DE',
+            'light-on-tertiary-container': '#392F1B',
+            'light-canvas': '#F6F4EA',
+            'light-surface': '#FFFFFF',
+            'light-surface-container': '#F4F1DE',
+            'light-surface-container-low': '#FAF9F3',
+            'light-on-surface': '#0D1B2A',
+            'light-on-surface-variant': '#3C475D',
+            'light-outline': '#74777E',
+            'light-outline-variant': '#D4C4A8',
+            'dark-primary': '#94ADCE',
+            'dark-on-primary': '#0D1B2A',
+            'dark-primary-container': '#2F4865',
+            'dark-on-primary-container': '#E9F1FF',
+            'dark-secondary': '#9AB19D',
+            'dark-on-secondary': '#0C1F12',
+            'dark-secondary-container': '#374B3B',
+            'dark-on-secondary-container': '#DFF7E1',
+            'dark-tertiary': '#D4C4A8',
+            'dark-on-tertiary': '#231A08',
+            'dark-tertiary-container': '#504530',
+            'dark-on-tertiary-container': '#FFEFD4',
+            'dark-canvas': '#0D1B2A',
+            'dark-surface': '#1B263B',
+            'dark-surface-container': '#263046',
+            'dark-surface-container-low': '#101B30',
+            'dark-on-surface': '#F4F1DE',
+            'dark-on-surface-variant': '#D4C4A8',
+            'dark-outline': '#6C7790',
+            'dark-outline-variant': '#2F4865',
+          },
+          borderRadius: {
+            'sm': '6px',
+            'DEFAULT': '10px',
+            'md': '12px',
+            'lg': '16px',
+            'xl': '24px',
+            'full': '9999px',
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '16px',
+            'gutter-lg': '20px',
+            'gutter-xl': '24px',
+            'section': '32px',
+            'page-margin': '24px',
+          },
+          fontFamily: {
+            'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'body': ['"Commissioner"', 'sans-serif'],
+            'label': ['"Commissioner"', 'sans-serif'],
+            'mono': ['"Reddit Mono"', 'monospace'],
+          },
+          fontSize: {
+            'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.025em', fontWeight: '700' }],
+            'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '700' }],
+            'headline-lg': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+            'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '600' }],
+            'title-md': ['16px', { lineHeight: '24px', fontWeight: '600' }],
+            'body-md': ['15px', { lineHeight: '24px', fontWeight: '400' }],
+            'body-sm': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+            'label-lg': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+            'label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+            'mono-sm': ['12px', { lineHeight: '18px', fontWeight: '500' }],
+          },
+          transitionDuration: {
+            'micro': '140ms',
+            'ui-transition': '220ms',
+            'data-update': '420ms',
+          },
+          transitionTimingFunction: {
+            'micro': 'cubic-bezier(0.22, 1, 0.36, 1)',
+            'ui-transition': 'cubic-bezier(0.22, 1, 0.36, 1)',
+            'data-update': 'cubic-bezier(0.16, 1, 0.3, 1)',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&family=Reddit+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body class="bg-light-canvas text-light-on-surface dark:bg-dark-canvas dark:text-dark-on-surface font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary-container">
+
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    <!-- Mobile Top Bar -->
+    <header class="lg:hidden flex items-center justify-between px-gutter-md py-gutter-sm bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant sticky top-0 z-30">
+      <a href="/" data-spa-link class="flex items-center gap-gutter-sm">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">monitoring</span>
+        </span>
+        <span class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">CityPulse</span>
+      </a>
+      <button id="mobile-menu-btn" type="button" aria-label="Open navigation menu" aria-expanded="false" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
+        <span id="mobile-menu-icon" class="material-symbols-outlined text-title-md">menu</span>
+      </button>
+    </header>
+
+    <!-- Mobile Backdrop -->
+    <div id="mobile-backdrop" class="hidden fixed inset-0 bg-midnight-navy/40 z-30 lg:hidden"></div>
+
+    <!-- Collapsible Left Sidebar -->
+    <aside id="app-sidebar" class="hidden lg:flex flex-col justify-between w-64 shrink-0 min-h-screen lg:sticky lg:top-0 lg:h-screen bg-light-surface dark:bg-dark-surface border-r border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg transition-all duration-ui-transition ease-ui-transition z-40 overflow-y-auto">
+      <div class="flex flex-col gap-gutter-xl">
+        <!-- Brand Header -->
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <a href="/" data-spa-link class="flex items-center gap-gutter-sm min-w-0">
+            <span class="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">monitoring</span>
+            </span>
+            <div class="sidebar-label flex flex-col min-w-0">
+              <span class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">CityPulse</span>
+              <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-tight">Civic historical demos</span>
+            </div>
+          </a>
+          <button id="sidebar-collapse-btn" type="button" aria-label="Collapse sidebar" title="Collapse sidebar" class="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+            <span id="sidebar-collapse-icon" class="material-symbols-outlined text-title-md">chevron_left</span>
+          </button>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Primary navigation" class="flex flex-col gap-gutter-xs">
+          <a href="/" data-spa-link data-nav="/" title="Home" class="nav-link flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-full font-label text-label-lg transition-colors duration-micro ease-micro">
+            <span class="nav-icon material-symbols-outlined text-title-md shrink-0" aria-hidden="true">home</span>
+            <span class="sidebar-label truncate">Home</span>
+          </a>
+          <a href="/traffic" data-spa-link data-nav="/traffic" title="Traffic: Will my route be slow?" class="nav-link flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-full font-label text-label-lg transition-colors duration-micro ease-micro">
+            <span class="nav-icon material-symbols-outlined text-title-md shrink-0" aria-hidden="true">directions_car</span>
+            <span class="sidebar-label truncate">Traffic</span>
+          </a>
+          <a href="/crash-triage" data-spa-link data-nav="/crash-triage" title="Crash Triage: How serious?" class="nav-link flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-full font-label text-label-lg transition-colors duration-micro ease-micro">
+            <span class="nav-icon material-symbols-outlined text-title-md shrink-0" aria-hidden="true">medical_services</span>
+            <span class="sidebar-label truncate">Crash Triage</span>
+          </a>
+          <a href="/stretches" data-spa-link data-nav="/stretches" title="Dangerous Stretches" class="nav-link flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-full font-label text-label-lg transition-colors duration-micro ease-micro">
+            <span class="nav-icon material-symbols-outlined text-title-md shrink-0" aria-hidden="true">pin_drop</span>
+            <span class="sidebar-label truncate">Dangerous Stretches</span>
+          </a>
+          <a href="/help" data-spa-link data-nav="/help" title="Help & Trust" class="nav-link flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-full font-label text-label-lg transition-colors duration-micro ease-micro">
+            <span class="nav-icon material-symbols-outlined text-title-md shrink-0" aria-hidden="true">verified_user</span>
+            <span class="sidebar-label truncate">Help &amp; Trust</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Bottom Sidebar Controls -->
+      <div class="flex flex-col gap-gutter-md pt-gutter-lg border-t border-light-outline-variant dark:border-dark-outline-variant">
+        <!-- Expert Mode Switch -->
+        <div class="flex items-center justify-between gap-gutter-sm" title="Show technical metrics, model comparisons, SHAP details, and system commands">
+          <div class="sidebar-label flex flex-col">
+            <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Expert mode</span>
+            <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">ML &amp; SHAP stats</span>
+          </div>
+          <button id="expert-mode-toggle" type="button" role="switch" aria-checked="false" aria-label="Expert mode" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-light-outline-variant dark:bg-dark-outline-variant p-0.5 transition-colors duration-micro ease-micro focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+            <span id="expert-toggle-thumb" class="pointer-events-none inline-block h-5 w-5 rounded-full bg-light-surface shadow-sm transition-transform duration-micro ease-micro translate-x-0"></span>
+          </button>
+        </div>
+
+        <!-- Light / Dark Segmented Pill -->
+        <div class="sidebar-label p-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant grid grid-cols-2 gap-gutter-xs" role="group" aria-label="Color theme">
+          <button id="theme-light-btn" type="button" class="flex items-center justify-center gap-gutter-xs py-gutter-xs px-gutter-sm rounded-full bg-light-on-surface text-light-surface dark:bg-transparent dark:text-dark-on-surface-variant font-label text-label-sm transition-colors duration-micro ease-micro">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">light_mode</span>
+            <span>Light</span>
+          </button>
+          <button id="theme-dark-btn" type="button" class="flex items-center justify-center gap-gutter-xs py-gutter-xs px-gutter-sm rounded-full bg-transparent text-light-on-surface-variant dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm transition-colors duration-micro ease-micro">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">dark_mode</span>
+            <span>Dark</span>
+          </button>
+        </div>
+
+        <p class="sidebar-label font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Past-data academic demo. Not live or operational.
+        </p>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Persistent Honesty Banner -->
+      <div class="bg-light-primary-container dark:bg-dark-primary-container border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md lg:px-gutter-xl py-gutter-sm">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm text-light-on-primary-container dark:text-dark-on-primary-container">
+            <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">info</span>
+            <p class="font-body text-body-sm">
+              Demo built on past historical data — not live feeds, and not for real-world travel or emergency decisions.
+            </p>
+          </div>
+          <a href="/help?tab=sources" data-spa-link class="font-label text-label-sm text-light-on-primary-container dark:text-dark-on-primary-container underline underline-offset-2 hover:opacity-80">
+            Learn why →
+          </a>
+        </div>
+      </div>
+
+      <!-- Dynamic SPA Route Content -->
+      <main id="app-view" class="flex-1 px-gutter-md lg:px-gutter-xl py-gutter-xl" tabindex="-1"></main>
+
+      <!-- Global Footer -->
+      <footer class="border-t border-light-outline-variant dark:border-dark-outline-variant px-gutter-md lg:px-gutter-xl py-gutter-md bg-light-surface dark:bg-dark-surface">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p class="font-body text-label-sm">
+            Bangalore traffic data: 2025-09-25 to 2026-12-02 (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="underline hover:text-light-on-surface dark:hover:text-dark-on-surface">CC BY 4.0</a>) · NH-9 &amp; NH-2 highway crash records: 2013–2018 (Zenodo CC BY 4.0)
+          </p>
+          <div class="flex items-center gap-gutter-md">
+            <a href="/help?tab=sources" data-spa-link class="font-label text-label-sm underline underline-offset-2 hover:text-light-on-surface dark:hover:text-dark-on-surface">Data sources</a>
+            <a href="/help?tab=glossary" data-spa-link class="font-label text-label-sm underline underline-offset-2 hover:text-light-on-surface dark:hover:text-dark-on-surface">Glossary</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" role="status" aria-live="polite" class="hidden fixed bottom-6 right-6 z-50 rounded-full bg-light-on-surface text-light-surface dark:bg-dark-primary dark:text-dark-on-primary px-gutter-lg py-gutter-sm shadow-lg flex items-center gap-gutter-sm toast-enter">
+    <span class="material-symbols-outlined text-title-md" aria-hidden="true">info</span>
+    <span id="toast-msg" class="font-label text-label-sm"></span>
+    <button id="toast-close" type="button" aria-label="Dismiss notification" class="ml-1 opacity-75 hover:opacity-100">
+      <span class="material-symbols-outlined text-body-md">close</span>
+    </button>
+  </div>
+
+  <script type="module" src="/assets/js/app.js"></script>
+</body>
+</html>

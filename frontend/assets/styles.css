@@ -1,0 +1,168 @@
+/* CityPulse Stitch Design System — Motion, Accessibility & Micro-Interactions */
+
+.material-symbols-outlined,
+.material-symbols-rounded,
+.material-symbols-sharp,
+.material-icons {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+.icon-filled {
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Page entrance transition */
+@keyframes pageFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: pageFadeSlide 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Home staggered card entrance */
+@keyframes cardStaggerIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stagger-card {
+  animation: cardStaggerIn 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* One-shot subtle pulse when Crash Risk arrives in High band */
+@keyframes pulseOnce {
+  0% {
+    box-shadow: 0 0 0 0 rgba(194, 65, 12, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(194, 65, 12, 0);
+  }
+}
+
+.pulse-high-once {
+  animation: pulseOnce 650ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+/* Gentle validation error shake */
+@keyframes shakeError {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+.shake-error {
+  animation: shakeError 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Toast entrance */
+@keyframes toastSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.toast-enter {
+  animation: toastSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Skeleton loading shimmer */
+@keyframes shimmerSweep {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, rgba(212, 196, 168, 0.25) 25%, rgba(212, 196, 168, 0.48) 50%, rgba(212, 196, 168, 0.25) 75%);
+  background-size: 200% 100%;
+  animation: shimmerSweep 1400ms linear infinite;
+}
+
+.dark .skeleton {
+  background: linear-gradient(90deg, rgba(47, 72, 101, 0.35) 25%, rgba(65, 90, 119, 0.6) 50%, rgba(47, 72, 101, 0.35) 75%);
+  background-size: 200% 100%;
+}
+
+/* Forecast Ribbon SVG line draw animation */
+@keyframes drawLine {
+  from { stroke-dashoffset: 1600; }
+  to { stroke-dashoffset: 0; }
+}
+
+.svg-line-draw {
+  stroke-dasharray: 1600;
+  stroke-dashoffset: 0;
+  animation: drawLine 450ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Hover elevation for action cards */
+.action-card {
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.action-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px -10px rgba(13, 27, 42, 0.14);
+}
+
+.dark .action-card:hover {
+  box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.5);
+}
+
+.action-card:active {
+  transform: scale(0.99);
+}
+
+/* Focus ring polish */
+:focus-visible {
+  outline: 2px solid #415A77;
+  outline-offset: 2px;
+}
+
+.dark :focus-visible {
+  outline-color: #94ADCE;
+}
+
+/* Mandatory prefers-reduced-motion override */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

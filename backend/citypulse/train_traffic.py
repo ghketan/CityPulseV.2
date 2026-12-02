@@ -134,6 +134,34 @@ def fit_predict(name, params, train, test):
     return m, m.predict(test[FEATURES])
 
 
+def build_traffic_profile(dev: pd.DataFrame) -> pd.DataFrame:
+    """Compute usual (median & mean) travel time by route, day of week, and hour from dev only."""
+    tmp = dev.assign(
+        dow=dev["target_time"].dt.day_of_week,
+        hour=dev["target_time"].dt.hour,
+    )
+    prof = (
+        tmp.groupby(["route_code", "dow", "hour"], as_index=False)["target"]
+        .agg(median_minutes="median", mean_minutes="mean", n="count")
+    )
+    prof["median_minutes"] = prof["median_minutes"].round(2)
+    prof["mean_minutes"] = prof["mean_minutes"].round(2)
+    return prof
+
+
+def save_traffic_profile(csv_path=TRAFFIC_CSV, out_path=ARTIFACTS / "traffic_profile.csv") -> pd.DataFrame:
+    """Generate `artifacts/traffic_profile.csv` from the dev split only (zero test leakage)."""
+    raw = load_raw(csv_path)
+    cleaned, _ = clean(raw)
+    hourly = to_hourly(cleaned)
+    feats = build_features(hourly)
+    dev, _, _ = final_split(feats, test_days=56)
+    prof = build_traffic_profile(dev)
+    out_path.parent.mkdir(exist_ok=True, parents=True)
+    prof.to_csv(out_path, index=False)
+    return prof
+
+
 def main():
     t0 = time.time()
     ARTIFACTS.mkdir(exist_ok=True)
@@ -271,6 +299,7 @@ def main():
     routes = load_routes().copy()
     routes["median_distance_km"] = routes["route_code"].map(route_distances)
     routes.to_csv(ARTIFACTS / "routes.csv", index=False)
+    build_traffic_profile(dev).to_csv(ARTIFACTS / "traffic_profile.csv", index=False)
     print(json.dumps({k: {"mae": round(v["mae"], 3), "ci": [round(x, 3) for x in v["mae_ci95"]]} for k, v in boot.items()}, indent=1))
     print("runtime", results["runtime_seconds"], "s")
 

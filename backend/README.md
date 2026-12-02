@@ -1,6 +1,6 @@
 # CityPulse Backend (`backend/citypulse/`)
 
-All data processing, feature engineering, model training, explainability, and validated inference code lives in `backend/citypulse/`. The modular Streamlit frontend lives separately in `frontend/` (`frontend/app.py`).
+All data processing, feature engineering, model training, explainability, verified codebook labels, and validated inference code lives in `backend/citypulse/`. Frontend design & integration requirements are documented in `../FRONTEND_SPEC.md`.
 
 ## Module Map
 
