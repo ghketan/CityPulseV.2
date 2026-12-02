@@ -1,0 +1,31 @@
+# CityPulse Backend (`backend/citypulse/`)
+
+All data processing, feature engineering, model training, explainability, and validated inference code lives in `backend/citypulse/`. The frontend lives separately in `app/streamlit_app.py`.
+
+## Module Map
+
+### Shared Core & Inference
+- `paths.py` — Project paths (`ROOT`, `RAW`, `ARTIFACTS`) and global `SEED = 42`
+- `splits.py` — Chronological `final_split` and expanding-window `rolling_origin_folds`
+- `evaluation.py` — MAE, RMSE, macro-F1, congestion classes, day-block & row bootstraps, Wilson intervals
+- `explain.py` — Global and per-prediction SHAP (`TreeExplainer` / `LinearExplainer` / `CalibratedClassifierCV`) + reliability binning
+- `predict.py` — Validated inference API (`forecast_traffic`, `predict_fatal_risk`) consumed by `app/streamlit_app.py`
+
+### Traffic Forecasting Pipeline (Bangalore, 13 routes)
+- `traffic_data.py` — Load, clean (`<= 120 km/h`), hourly snapping, quality report
+- `traffic_features.py` — Strictly past-looking lag, rolling, and cyclical calendar features (`HORIZON = 1`)
+- `train_traffic.py` — Rolling-origin CV across Ridge, Random Forest, LightGBM (L2 & L1), and HistGBM (L1); writes `artifacts/traffic_*` and `artifacts/routes.csv`
+
+### Crash Severity & Hotspots Pipeline (NH-9 & NH-2)
+- `crash_data.py` — Load Zenodo CSV, Excel date & `km+m` chainage parsing, leakage/column audit
+- `severity.py` — `report_time` vs `context_only` feature sets, per-section latest-year split, model factories (`logreg`, `random_forest`, `hist_gbm`, `lightgbm`)
+- `hotspots.py` — Corridor baselines, fixed 1-km bins, 1-D DBSCAN, year-forward stability, permutation & BH-FDR tests
+- `train_crash.py` — End-to-end crash severity, calibrated Fatal-risk triage, and hotspot analysis; writes `artifacts/severity_*` and `artifacts/hotspots_*`
+
+## Running Backend Commands (PowerShell)
+```powershell
+$env:PYTHONPATH = "backend"
+.\.venv\Scripts\python.exe -m citypulse.train_traffic
+.\.venv\Scripts\python.exe -m citypulse.train_crash
+.\.venv\Scripts\python.exe -m pytest -q
+```

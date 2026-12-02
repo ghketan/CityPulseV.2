@@ -17,13 +17,13 @@ Raw data is not redistributed by git (`data/` is git-ignored). The traffic file 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-export PYTHONPATH=src
-python -m citypulse.train_traffic                      # about 3-4 min; writes artifacts/
+export PYTHONPATH=backend                              # PowerShell: $env:PYTHONPATH="backend"
+python -m citypulse.train_traffic                      # about 1-2 min; writes artifacts/
 python -m citypulse.train_crash                         # needs the crash CSV in data/raw/
-python -m pytest tests -q                               # 28 tests (22 passed, 6 skipped without artifacts)
+python -m pytest tests -q                               # pytest.ini configures backend + tests paths
 streamlit run app/streamlit_app.py
 ```
-Tests need `PYTHONPATH=src:tests` (or `src;tests` on Windows). Both the traffic and crash pipelines have been run and verified on the real datasets (see `RESULTS.md`).
+All backend modules live in `backend/citypulse/` and the Streamlit frontend lives in `app/streamlit_app.py`. Both the traffic and crash pipelines have been run and verified on the real datasets (see `RESULTS.md`).
 
 ## Main limits (read before presenting)
 - Traffic values are Google Maps estimates in whole minutes, not sensor measurements. Results are for these 13 Bangalore routes.
