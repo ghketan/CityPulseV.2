@@ -1,7 +1,8 @@
-"""Cached, UTF-8-safe artifact loaders and input parsers for the CityPulse dashboard."""
+"""Cached, mtime-aware, UTF-8-safe artifact loaders and input parsers for the CityPulse dashboard."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import joblib
 import pandas as pd
@@ -10,37 +11,58 @@ import streamlit as st
 from citypulse.paths import ARTIFACTS
 
 
-@st.cache_data
-def read_json(name: str):
-    p = ARTIFACTS / name
-    if not p.exists():
-        return None
+def _file_sig(p: Path) -> tuple[int, int] | None:
+    """Return (mtime_ns, size) so Streamlit caches automatically invalidate when artifacts change on disk."""
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
+        st_stat = p.stat()
+    except OSError:
+        return None
+    return (st_stat.st_mtime_ns, st_stat.st_size)
+
+
+@st.cache_data
+def _load_json_cached(path_str: str, sig: tuple[int, int]):
+    del sig  # cache key only
+    try:
+        return json.loads(Path(path_str).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
 
 
 @st.cache_data
-def read_csv_artifact(name: str, parse_dates: tuple[str, ...] | None = None):
-    p = ARTIFACTS / name
-    if not p.exists():
-        return None
+def _load_csv_cached(path_str: str, sig: tuple[int, int], parse_dates: tuple[str, ...] | None):
+    del sig  # cache key only
     try:
-        return pd.read_csv(p, parse_dates=list(parse_dates) if parse_dates else None)
+        return pd.read_csv(path_str, parse_dates=list(parse_dates) if parse_dates else None)
     except Exception:
         return None
 
 
 @st.cache_resource
-def read_model(name: str):
-    p = ARTIFACTS / name
-    if not p.exists():
-        return None
+def _load_model_cached(path_str: str, sig: tuple[int, int]):
+    del sig  # cache key only
     try:
-        return joblib.load(p)
+        return joblib.load(path_str)
     except Exception:
         return None
+
+
+def read_json(name: str):
+    p = ARTIFACTS / name
+    sig = _file_sig(p)
+    return _load_json_cached(str(p), sig) if sig is not None else None
+
+
+def read_csv_artifact(name: str, parse_dates: tuple[str, ...] | None = None):
+    p = ARTIFACTS / name
+    sig = _file_sig(p)
+    return _load_csv_cached(str(p), sig, parse_dates) if sig is not None else None
+
+
+def read_model(name: str):
+    p = ARTIFACTS / name
+    sig = _file_sig(p)
+    return _load_model_cached(str(p), sig) if sig is not None else None
 
 
 def parse_durations_input(txt: str) -> list[float]:

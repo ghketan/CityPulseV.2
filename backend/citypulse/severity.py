@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import lightgbm as lgb
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier, VotingClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import RepeatedStratifiedKFold, cross_val_score
@@ -70,6 +70,20 @@ def encode_target(codes: pd.Series, mode: str) -> pd.Series:
 
 
 def make_model(kind, cats, nums, params):
+    if kind == "voting_ensemble":
+        rf = make_model("random_forest", cats, nums, {"n_estimators": 300, "min_samples_leaf": 8})
+        hgb = make_model("hist_gbm", cats, nums, {
+            "max_iter": 200, "max_leaf_nodes": 31, "learning_rate": 0.03,
+            "min_samples_leaf": 20, "l2_regularization": 2.0,
+        })
+        lgbm = make_model("lightgbm", cats, nums, {
+            "n_estimators": 150, "num_leaves": 15, "learning_rate": 0.05, "min_child_samples": 5,
+        })
+        return VotingClassifier(
+            estimators=[("rf", rf), ("hist_gbm", hgb), ("lightgbm", lgbm)],
+            voting="soft",
+            weights=params.get("weights"),
+        )
     if kind == "logreg":
         pre = ColumnTransformer([
             ("c", OneHotEncoder(handle_unknown="ignore"), cats),
@@ -106,6 +120,7 @@ GRID = {
         {"max_iter": 200, "max_leaf_nodes": 31, "learning_rate": 0.03, "min_samples_leaf": 20, "l2_regularization": 2.0},
     ],
     "lightgbm": [{"n_estimators": n, "num_leaves": l, "learning_rate": 0.05, "min_child_samples": 5} for n in (150, 300) for l in (7, 15)],
+    "voting_ensemble": [{"weights": [1, 1, 1]}],
 }
 
 

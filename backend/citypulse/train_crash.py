@@ -41,7 +41,7 @@ def run(csv_path=CRASH_CSV, out_dir=ARTIFACTS, save_model=True) -> dict:
         cats, nums = sv.feature_columns(d, fset)
         Xtr, Xte = sv.design(train, cats, nums), sv.design(test, cats, nums)
         ytr, yte = sv.encode_target(train["severity_code"], mode), sv.encode_target(test["severity_code"], mode)
-        board = sv.select_model(["logreg", "random_forest", "hist_gbm", "lightgbm"], cats, nums, Xtr, ytr)
+        board = sv.select_model(["logreg", "random_forest", "hist_gbm", "lightgbm", "voting_ensemble"], cats, nums, Xtr, ytr)
         best = board[0]
         model = sv.make_model(best["model"], cats, nums, best["params"]).fit(Xtr, ytr)
         pred = model.predict(Xte)
@@ -83,7 +83,7 @@ def run(csv_path=CRASH_CSV, out_dir=ARTIFACTS, save_model=True) -> dict:
     fatal_train = int(yb_tr.sum())
     risk = {"fatal_train": fatal_train, "fatal_test": int(yb_te.sum()), "test_fatal_prevalence": float(yb_te.mean()) if len(yb_te) else None}
     if fatal_train >= 10 and yb_te.sum() >= 1:
-        bin_board = sv.select_model(["logreg", "random_forest", "hist_gbm", "lightgbm"], cats, nums, Xtr, yb_tr)
+        bin_board = sv.select_model(["logreg", "random_forest", "hist_gbm", "lightgbm", "voting_ensemble"], cats, nums, Xtr, yb_tr)
         bin_best = bin_board[0]
         cal_est = lambda: CalibratedClassifierCV(sv.make_model(bin_best["model"], cats, nums, bin_best["params"]), method="sigmoid", cv=3)
         raw_m = sv.make_model(bin_best["model"], cats, nums, bin_best["params"]).fit(Xtr, yb_tr)

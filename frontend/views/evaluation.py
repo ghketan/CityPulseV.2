@@ -30,6 +30,8 @@ def render(traffic: dict | None, crash: dict | None) -> None:
             with st.expander("Rolling-origin CV on dev (4 × 28-day folds used for model selection)"):
                 cv_rows = []
                 for name, configs in cv_block.get("models", {}).items():
+                    if not configs:
+                        continue
                     best_cfg = min(configs, key=lambda r: r["mean_mae"])
                     cv_rows.append({
                         "Model": name,
@@ -61,6 +63,8 @@ def render(traffic: dict | None, crash: dict | None) -> None:
             fr_rec = th["fatal_recall"]
             fr_pre = th["fatal_precision"]
             f1_ci = th.get("macro_f1_ci95_row_bootstrap")
+            w95 = fr_rec.get("wilson95")
+            w95_txt = f" ({w95[0]:.2f}–{w95[1]:.2f})" if w95 and len(w95) == 2 else ""
             eval_rows.append({
                 "Feature set": "Report-time (post-crash triage)" if fs == "report_time" else "Context-only (pre-crash negative result)",
                 "Selected model": v["selected"]["model"],
@@ -68,13 +72,13 @@ def render(traffic: dict | None, crash: dict | None) -> None:
                 "Hold-out macro-F1": round(th["macro_f1"], 3),
                 "Macro-F1 95% CI": f"{f1_ci[0]:.3f} to {f1_ci[1]:.3f}" if f1_ci else "n/a",
                 "Majority baseline": round(th["majority_baseline_macro_f1"], 3),
-                "Fatal recall (Wilson 95%)": f"{fr_rec['k']}/{fr_rec['n']} ({fr_rec['wilson95'][0]:.2f}–{fr_rec['wilson95'][1]:.2f})",
-                "Fatal precision": f"{fr_pre['k']}/{fr_pre['n']} ({fr_pre['value']:.1%})" if fr_pre["value"] is not None else "n/a",
+                "Fatal recall (Wilson 95%)": f"{fr_rec['k']}/{fr_rec['n']}{w95_txt}",
+                "Fatal precision": f"{fr_pre['k']}/{fr_pre['n']} ({fr_pre['value']:.1%})" if fr_pre.get("value") is not None else "n/a",
             })
         st.dataframe(pd.DataFrame(eval_rows), width="stretch", hide_index=True)
 
         cm_labels = ["Fatal", "Grievous", "Minor/none"] if crash["target_mode"] == "3class" else ["Non-Fatal", "Fatal"]
-        cm_cols = st.columns(2)
+        cm_cols = st.columns(max(1, len(crash["models"])))
         for idx, (fs, v) in enumerate(crash["models"].items()):
             th = v["time_holdout"]
             title = f"{'Report-time' if fs == 'report_time' else 'Context-only'} confusion matrix (`{v['selected']['model']}`)"

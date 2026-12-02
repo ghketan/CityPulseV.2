@@ -57,6 +57,7 @@ def render(crash: dict | None) -> None:
         else:
             vals[c] = col.number_input(c, value=1.0)
 
+    mode_model_name = crash.get("models", {}).get("report_time", {}).get("selected", {}).get("model", "3-class model")
     if st.button("Score"):
         try:
             r = predict.predict_fatal_risk(bundle, vals)
@@ -75,7 +76,7 @@ def render(crash: dict | None) -> None:
                 )
             if r.get("severity_class_probabilities"):
                 with prob_cols[1]:
-                    st.markdown("**3-class severity probabilities (uncalibrated RF, sum = 100%)**")
+                    st.markdown(f"**3-class severity probabilities (`{mode_model_name}`, sum = 100%)**")
                     st.dataframe(
                         pd.DataFrame([{"Class": k, "Probability": f"{v:.1%}"} for k, v in r["severity_class_probabilities"].items()]),
                         width="stretch",
@@ -102,9 +103,11 @@ def render(crash: dict | None) -> None:
         )
         if "alert_precision" in fr and fr.get("alert_lift_over_random") is not None:
             ar, ap = fr["alert_recall"], fr["alert_precision"]
+            rec_pct = f"{ar['k'] / ar['n']:.1%}" if ar.get("n") else "n/a"
+            prec_pct = f"{ap['value']:.1%}" if ap.get("value") is not None else "n/a"
             st.write(
                 f"Screening alert rule (threshold {fr['alert_threshold_from_train_oof_f2']:.4f}): "
-                f"recall **{ar['k']}/{ar['n']}** ({ar['k']/ar['n']:.1%}), precision **{ap['k']}/{ap['n']}** ({ap['value']:.1%}), "
+                f"recall **{ar['k']}/{ar['n']}** ({rec_pct}), precision **{ap['k']}/{ap['n']}** ({prec_pct}), "
                 f"flags {fr['alert_rate_share_of_test']:.1%} of crashes (**{fr['alert_lift_over_random']:.2f}× lift** over random)."
             )
         if "reliability_calibrated" in fr:

@@ -216,6 +216,19 @@
           "cv_folds": 10
         },
         {
+          "model": "voting_ensemble",
+          "params": {
+            "weights": [
+              1,
+              1,
+              1
+            ]
+          },
+          "cv_macro_f1_mean": 0.457453275261747,
+          "cv_macro_f1_std": 0.021113214026687466,
+          "cv_folds": 10
+        },
+        {
           "model": "hist_gbm",
           "params": {
             "max_iter": 200,
@@ -261,18 +274,6 @@
           },
           "cv_macro_f1_mean": 0.4452701072065728,
           "cv_macro_f1_std": 0.02194372626591404,
-          "cv_folds": 10
-        },
-        {
-          "model": "lightgbm",
-          "params": {
-            "n_estimators": 300,
-            "num_leaves": 15,
-            "learning_rate": 0.05,
-            "min_child_samples": 5
-          },
-          "cv_macro_f1_mean": 0.44336938864307535,
-          "cv_macro_f1_std": 0.022927645816612885,
           "cv_folds": 10
         }
       ],
@@ -367,6 +368,19 @@
           "cv_folds": 10
         },
         {
+          "model": "voting_ensemble",
+          "params": {
+            "weights": [
+              1,
+              1,
+              1
+            ]
+          },
+          "cv_macro_f1_mean": 0.3887362018168622,
+          "cv_macro_f1_std": 0.02915785084278432,
+          "cv_folds": 10
+        },
+        {
           "model": "hist_gbm",
           "params": {
             "max_iter": 200,
@@ -402,18 +416,6 @@
           },
           "cv_macro_f1_mean": 0.3794851760983203,
           "cv_macro_f1_std": 0.024207124716080317,
-          "cv_folds": 10
-        },
-        {
-          "model": "lightgbm",
-          "params": {
-            "n_estimators": 300,
-            "num_leaves": 15,
-            "learning_rate": 0.05,
-            "min_child_samples": 5
-          },
-          "cv_macro_f1_mean": 0.3791621432957042,
-          "cv_macro_f1_std": 0.020164268064707443,
           "cv_folds": 10
         }
       ],
@@ -482,56 +484,56 @@
     "fatal_test": 91,
     "test_fatal_prevalence": 0.09063745019920319,
     "selected_binary_model": {
-      "model": "hist_gbm",
+      "model": "voting_ensemble",
       "params": {
-        "max_iter": 200,
-        "max_leaf_nodes": 31,
-        "learning_rate": 0.03,
-        "min_samples_leaf": 20,
-        "l2_regularization": 2.0
+        "weights": [
+          1,
+          1,
+          1
+        ]
       },
-      "cv_macro_f1_mean": 0.5841134567579412
+      "cv_macro_f1_mean": 0.5911788329585944
     },
-    "brier_uncalibrated": 0.12285950708245523,
-    "brier_sigmoid_calibrated": 0.07996289379416223,
+    "brier_uncalibrated": 0.12177458104538622,
+    "brier_sigmoid_calibrated": 0.07927504737869268,
     "brier_sigmoid_calibrated_ci95_row_bootstrap": [
-      0.06600010923184836,
-      0.09382101393003044
+      0.06537339281312236,
+      0.09297758246157206
     ],
     "brier_constant_prevalence_baseline": 0.08252186158154295,
-    "brier_diff_calibrated_minus_baseline": -0.0025589677873807254,
+    "brier_diff_calibrated_minus_baseline": -0.003246814202850279,
     "brier_diff_ci95_row_bootstrap": [
-      -0.003888644814540202,
-      -0.0013733843461499386
+      -0.0049555641240209124,
+      -0.001734218293826756
     ],
     "reliability_calibrated": [
       {
-        "mean_predicted": 0.04430895208608484,
-        "observed_rate": 0.024875621890547265,
+        "mean_predicted": 0.049650822116390644,
+        "observed_rate": 0.04477611940298507,
         "n": 201
       },
       {
-        "mean_predicted": 0.05707109327107099,
-        "observed_rate": 0.07462686567164178,
+        "mean_predicted": 0.05682268470100324,
+        "observed_rate": 0.03980099502487562,
         "n": 201
       },
       {
-        "mean_predicted": 0.07020159920144774,
-        "observed_rate": 0.06,
+        "mean_predicted": 0.06572296091705222,
+        "observed_rate": 0.05,
         "n": 200
       },
       {
-        "mean_predicted": 0.08747814901122153,
-        "observed_rate": 0.10945273631840796,
+        "mean_predicted": 0.08352738931364727,
+        "observed_rate": 0.13930348258706468,
         "n": 201
       },
       {
-        "mean_predicted": 0.12121335601206527,
-        "observed_rate": 0.18407960199004975,
+        "mean_predicted": 0.12898469570627338,
+        "observed_rate": 0.1791044776119403,
         "n": 201
       }
     ],
-    "alert_threshold_from_train_oof_f2": 0.07639906620779532,
+    "alert_threshold_from_train_oof_f2": 0.0769747777718865,
     "alert_recall": {
       "k": 59,
       "n": 91,
@@ -543,29 +545,29 @@
     },
     "alert_precision": {
       "k": 59,
-      "n": 413,
-      "value": 0.14285714285714285,
+      "n": 351,
+      "value": 0.16809116809116809,
       "wilson95": [
-        0.11239475157854761,
-        0.17990237039776186
+        0.1326100038802849,
+        0.2107589810414379
       ]
     },
-    "alert_lift_over_random": 1.5761381475667189,
-    "alert_rate_share_of_test": 0.4113545816733068,
+    "alert_lift_over_random": 1.8545443160827775,
+    "alert_rate_share_of_test": 0.34960159362549803,
     "shap_global_mean_abs_fatal_risk": {
-      "Weather_Conditions_H": 0.5561,
-      "Vehicle_Type_Involved_J_V2": 0.3349,
-      "chainage_km": 0.2601,
-      "Intersection_Type_G": 0.2372,
-      "Road_Condition_F": 0.2258,
-      "month": 0.2173,
-      "Vehicle_Type_Involved_J_V1": 0.2132,
-      "Nature_of_Accident_B1": 0.1758,
-      "hour": 0.1403,
-      "Accident_Location_A": 0.0738,
-      "Road_Feature_E": 0.0626,
-      "dow": 0.0563,
-      "Number_of_Vehicles": 0.0039
+      "Nature_of_Accident_B1": 0.0634,
+      "chainage_km": 0.0249,
+      "Vehicle_Type_Involved_J_V1": 0.0226,
+      "month": 0.0213,
+      "Road_Condition_F": 0.0173,
+      "Weather_Conditions_H": 0.0169,
+      "hour": 0.0131,
+      "Vehicle_Type_Involved_J_V2": 0.0107,
+      "Accident_Location_A": 0.0096,
+      "dow": 0.0074,
+      "Number_of_Vehicles": 0.0047,
+      "Intersection_Type_G": 0.0045,
+      "Road_Feature_E": 0.0026
     },
     "calibration_note": "Sigmoid (Platt) calibration chosen because isotonic overfits small samples. Judge both the paired Brier CI vs constant prevalence and the monotonicity of the reliability quintiles."
   },
@@ -1425,5 +1427,5 @@
     }
   },
   "coordinates_present_columns": [],
-  "runtime_seconds": 137.4
+  "runtime_seconds": 246.3
 }

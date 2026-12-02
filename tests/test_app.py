@@ -33,6 +33,22 @@ def test_parse_durations_input_handles_valid_trailing_and_invalid():
             parse_durations_input(bad)
 
 
+def test_loaders_invalidate_cache_when_artifact_changes(tmp_path, monkeypatch):
+    import json
+    from frontend import loaders
+
+    monkeypatch.setattr(loaders, "ARTIFACTS", tmp_path)
+    p = tmp_path / "sample.json"
+    p.write_text(json.dumps({"v": 1}), encoding="utf-8")
+    assert loaders.read_json("sample.json") == {"v": 1}
+
+    p.write_text(json.dumps({"v": 222}), encoding="utf-8")
+    assert loaders.read_json("sample.json") == {"v": 222}
+
+    p.unlink()
+    assert loaders.read_json("sample.json") is None
+
+
 @needs_traffic_artifacts
 def test_congestion_forecast_button_and_invalid_input():
     at = streamlit_testing.AppTest.from_file(APP, default_timeout=60).run()

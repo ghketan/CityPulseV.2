@@ -54,20 +54,35 @@ def render(crash: dict | None) -> None:
             )
         t1, t2 = st.tabs(["Top 15 by crash count", "Top 15 candidate bins by severe share (low95, n>=10)"])
         with t1:
-            st.dataframe(pd.DataFrame(fb["top_by_count"]), width="stretch", hide_index=True)
+            if fb.get("top_by_count"):
+                st.dataframe(pd.DataFrame(fb["top_by_count"]), width="stretch", hide_index=True)
+            else:
+                st.caption("No 1-km bins meet the minimum crash threshold.")
         with t2:
-            st.dataframe(pd.DataFrame(fb["top_by_severe_low95_min10"]), width="stretch", hide_index=True)
+            if fb.get("top_by_severe_low95_min10"):
+                st.dataframe(pd.DataFrame(fb["top_by_severe_low95_min10"]), width="stretch", hide_index=True)
+            else:
+                st.caption("No 1-km bins have at least 10 crashes.")
         st.caption(
             "Crash-density stability: bins ranked by prior-year crash count; measures share of next-year crashes "
             "captured vs 10 / active bins. Tests whether crash density persists (not severity). NH-2 has only one test year (2017)."
         )
-        st.dataframe(pd.DataFrame(fb["stability_top10"]), width="stretch", hide_index=True)
+        if fb.get("stability_top10"):
+            st.dataframe(pd.DataFrame(fb["stability_top10"]), width="stretch", hide_index=True)
+        else:
+            st.caption("Not enough prior years to evaluate bin stability.")
 
     st.subheader("Method 2: 1-D DBSCAN (eps = 0.5 km, min_samples = 5)")
     st.write(
         f"{h['n_segments']} segments found; top 15 shown. "
         "On dense corridors, fixed-radius DBSCAN chains crashes into multi-kilometre segments."
     )
-    st.dataframe(pd.DataFrame(h["segments"]), width="stretch", hide_index=True)
+    if h.get("segments"):
+        st.dataframe(pd.DataFrame(h["segments"]), width="stretch", hide_index=True)
+    else:
+        st.caption("No DBSCAN segments found.")
     st.caption("DBSCAN stability: `captured_share` should beat `random_expected_share`; chaining can push both near 1.0.")
-    st.dataframe(pd.DataFrame(h["stability"]), width="stretch", hide_index=True)
+    if h.get("stability"):
+        st.dataframe(pd.DataFrame(h["stability"]), width="stretch", hide_index=True)
+    else:
+        st.caption("Not enough prior years to evaluate DBSCAN stability.")

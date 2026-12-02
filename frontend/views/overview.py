@@ -16,13 +16,15 @@ def render(traffic: dict | None, crash: dict | None) -> None:
     c1, c2 = st.columns(2)
     with c1:
         st.subheader("Traffic data")
-        if traffic:
+        if traffic and "data_quality" in traffic:
             q = traffic["data_quality"]
             served_t = traffic.get("served_model", "lightgbm")
+            first_ts = str(q.get("first_timestamp", ""))[:10]
+            last_ts = str(q.get("last_timestamp", ""))[:10]
             st.write(
-                f"{q['routes']} Bangalore routes, {q['first_timestamp'][:10]} to {q['last_timestamp'][:10]}. "
-                f"Median reading gap {q['median_gap_minutes']:.0f} min, so forecasts are **1 hour ahead**. "
-                f"{q['hourly_missing_share']:.0%} of hourly slots have no reading. "
+                f"{q.get('routes', '?')} Bangalore routes, {first_ts} to {last_ts}. "
+                f"Median reading gap {q.get('median_gap_minutes', 60):.0f} min, so forecasts are **1 hour ahead**. "
+                f"{q.get('hourly_missing_share', 0):.0%} of hourly slots have no reading. "
                 f"Served model (selected by rolling-origin CV): **`{served_t}`**."
             )
         else:

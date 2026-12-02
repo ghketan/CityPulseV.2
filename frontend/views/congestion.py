@@ -18,21 +18,33 @@ def render(traffic: dict | None) -> None:
         unavailable("The traffic forecast artifacts", "Run `python -m citypulse.train_traffic`.")
         return
 
+    if not {"route_code", "label_short"}.issubset(routes.columns):
+        unavailable("Route metadata (missing required columns)", "Re-run `python -m citypulse.train_traffic`.")
+        return
+
     names = dict(zip(routes["route_code"], routes["label_short"]))
     route_dists = bundle.get("route_distances", {})
     if not route_dists and "median_distance_km" in routes.columns:
         route_dists = dict(zip(routes["route_code"], routes["median_distance_km"]))
 
+    if not bundle.get("routes"):
+        unavailable("Traffic model route list", "Re-run `python -m citypulse.train_traffic`.")
+        return
+
     code = st.selectbox("Route (Bangalore)", bundle["routes"], format_func=lambda c: names.get(c, c))
     if code is None:
         st.stop()
 
-    p = preds[preds["route_code"] == code].set_index("target_time").sort_index()
     served_name = traffic.get("served_model", bundle.get("model_name", "lightgbm"))
+    if "target_time" not in preds.columns or "route_code" not in preds.columns:
+        unavailable("Held-out predictions schema", "Re-run `python -m citypulse.train_traffic`.")
+        return
+    clean_preds = preds.dropna(subset=["target_time"])
+    p = clean_preds[clean_preds["route_code"] == code].set_index("target_time").sort_index()
     pred_col = "served" if "served" in p.columns else (served_name if served_name in p.columns else "lightgbm")
 
     st.subheader(f"Held-out final block: actual vs `{served_name}` forecast")
-    if len(p) == 0:
+    if len(p) == 0 or not {"target", pred_col, "persistence"}.issubset(p.columns):
         unavailable(f"Held-out predictions for route {code}", "Re-run `python -m citypulse.train_traffic`.")
     else:
         ctrl1, ctrl2 = st.columns([3, 1])
@@ -45,7 +57,8 @@ def render(traffic: dict | None) -> None:
             col_labels.append("Typical by hour")
         view = p[p.index >= p.index.max() - pd.Timedelta(days=days)][cols].copy()
         view.columns = col_labels
-        st.line_chart(view)
+        if len(view) > 0:
+            st.line_chart(view)
         st.caption(f"Historical replay on untouched test-period rows. n = {len(p)} hourly forecasts for this route.")
 
     st.subheader("Try a forecast (illustrative input)")
@@ -84,6 +97,8 @@ def render(traffic: dict | None) -> None:
         except ValueError as e:
             st.error(f"Input rejected: {e}")
 
-    with st.expander(f"Global drivers of `{served_name}` (mean |SHAP| in minutes)"):
-        st.bar_chart(pd.Series(traffic["shap_global_mean_abs"]).head(10))
-        st.caption("SHAP describes what the model uses, not what causes congestion.")
+    global_shap = traffic.get("shap_global_mean_abs")
+    if global_shap:
+        with st.expander(f"Global drivers of `{served_name}` (mean |SHAP| in minutes)"):
+            st.bar_chart(pd.Series(global_shap).head(10))
+            st.caption("SHAP describes what the model uses, not what causes congestion.")

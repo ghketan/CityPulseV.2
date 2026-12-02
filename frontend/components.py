@@ -63,9 +63,12 @@ def render_reliability_chart(rel_rows: list[dict]) -> None:
     st.altair_chart((ref_line + pts).properties(height=260), width="stretch")
 
 
+REQUIRED_STRIP_COLS = {"start_km", "end_km", "crashes", "severe", "severe_rate", "severe_rate_low95"}
+
+
 def render_corridor_strip_chart(bins_df: pd.DataFrame) -> None:
     """Render 1-D km-chainage strip/bar chart of crash counts colored by severe share."""
-    if bins_df is None or len(bins_df) == 0:
+    if bins_df is None or len(bins_df) == 0 or not REQUIRED_STRIP_COLS.issubset(bins_df.columns):
         return
     strip = (
         alt.Chart(bins_df)

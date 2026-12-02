@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from sklearn.calibration import CalibratedClassifierCV
+from sklearn.ensemble import HistGradientBoostingRegressor, VotingRegressor
 
 from citypulse import crash_data as cd
 from citypulse import explain
@@ -24,6 +25,7 @@ def test_reliability_bins_handles_normal_constant_and_empty():
     ("random_forest", {"n_estimators": 20, "min_samples_leaf": 3}),
     ("hist_gbm", {"max_iter": 30, "max_leaf_nodes": 15, "learning_rate": 0.1, "min_samples_leaf": 10, "l2_regularization": 1.0}),
     ("lightgbm", {"n_estimators": 20, "num_leaves": 7, "learning_rate": 0.1, "min_child_samples": 5}),
+    ("voting_ensemble", {"weights": [1, 1, 1]}),
 ])
 def test_crash_global_and_local_shap_work_on_calibrated_models(tmp_path, kind, params):
     p = tmp_path / "syn.csv"
@@ -54,3 +56,12 @@ def test_traffic_global_and_local_shap():
     loc = explain.local_shap_traffic(m, X.iloc[[0]], ["f1", "f2", "f3"], top_k=2)
     assert len(loc) == 2
     assert loc[0]["direction"] in ("increases_travel_time", "decreases_travel_time")
+
+    ens = VotingRegressor([
+        ("lgb", lgb.LGBMRegressor(n_estimators=20, num_leaves=7, random_state=0, verbose=-1)),
+        ("hgb", HistGradientBoostingRegressor(max_iter=20, max_leaf_nodes=7, random_state=0)),
+    ], weights=[0.6, 0.4]).fit(X, y)
+    g_ens = explain.global_shap_traffic(ens, X, ["f1", "f2", "f3"])
+    assert list(g_ens)[0] == "f1"
+    loc_ens = explain.local_shap_traffic(ens, X.iloc[[0]], ["f1", "f2", "f3"], top_k=3)
+    assert len(loc_ens) == 3

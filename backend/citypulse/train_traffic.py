@@ -9,7 +9,7 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from sklearn.dummy import DummyRegressor
-from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
+from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor, VotingRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
@@ -67,6 +67,22 @@ def make_hgb_l1(max_iter, max_leaf_nodes, learning_rate=0.03, min_samples_leaf=3
     )
 
 
+def make_ensemble_l1(weights=(0.5, 0.25, 0.25)):
+    """Weighted blend of 3 diverse L1/MAE tree learners: leaf-wise LGBM, ExtraTrees LGBM, and sklearn HistGBM."""
+    return VotingRegressor(
+        estimators=[
+            ("lgb_l1", make_lgb(num_leaves=63, n_estimators=600, objective="regression_l1", learning_rate=0.03, min_child_samples=30)),
+            ("lgb_et_l1", lgb.LGBMRegressor(
+                objective="regression_l1", extra_trees=True, num_leaves=63, n_estimators=600,
+                learning_rate=0.03, min_child_samples=30, subsample=0.8, subsample_freq=1,
+                colsample_bytree=0.8, random_state=SEED, verbose=-1,
+            )),
+            ("hgb_l1", make_hgb_l1(max_iter=500, max_leaf_nodes=63, learning_rate=0.03, min_samples_leaf=30)),
+        ],
+        weights=list(weights),
+    )
+
+
 def baseline_predictions(train: pd.DataFrame, test: pd.DataFrame) -> dict:
     """Baselines use training data only (or the test row's own past), never test targets."""
     out = {"persistence": test["dur_lag_0"].to_numpy()}
@@ -89,6 +105,8 @@ def fit_predict(name, params, train, test):
         m = make_rf()
     elif name == "hist_gbm_l1":
         m = make_hgb_l1(**params)
+    elif name == "ensemble_l1":
+        m = make_ensemble_l1(**params)
     else:
         m = make_lgb(**params)
     m.fit(X, y)
@@ -119,6 +137,7 @@ def main():
             {"max_iter": 300, "max_leaf_nodes": 31, "learning_rate": 0.05, "min_samples_leaf": 20},
             {"max_iter": 500, "max_leaf_nodes": 63, "learning_rate": 0.03, "min_samples_leaf": 30},
         ],
+        "ensemble_l1": [{"weights": (0.5, 0.25, 0.25)}],
         "random_forest": [{}],
     }
     folds = list(rolling_origin_folds(dev, n_folds=4, fold_days=28))
@@ -136,7 +155,7 @@ def main():
     best = {n: min(s, key=lambda r: r["mean_mae"])["params"] for n, s in cv.items()}
     best_cv_mae = {n: min(s, key=lambda r: r["mean_mae"])["mean_mae"] for n, s in cv.items()}
     # Programmatically choose the best fast-TreeSHAP model from dev CV (never peeking at test)
-    served_name = min(("lightgbm", "lightgbm_l1", "hist_gbm_l1"), key=lambda n: best_cv_mae[n])
+    served_name = min(("lightgbm", "lightgbm_l1", "hist_gbm_l1", "ensemble_l1"), key=lambda n: best_cv_mae[n])
 
     # baselines per fold for context
     base_cv = {}
@@ -149,7 +168,7 @@ def main():
     # ---- final fit on all dev; evaluate ONCE on the untouched final block ----
     preds = baseline_predictions(dev, test)
     models = {}
-    for name in ("ridge", "random_forest", "lightgbm", "lightgbm_l1", "hist_gbm_l1"):
+    for name in ("ridge", "random_forest", "lightgbm", "lightgbm_l1", "hist_gbm_l1", "ensemble_l1"):
         m, p = fit_predict(name, best[name], dev, test)
         preds[name] = p
         models[name] = m
@@ -158,7 +177,7 @@ def main():
     days = test["target_time"].dt.date.astype(str).to_numpy()
     boot = ev.day_block_bootstrap(abs_err, days, ref="persistence")
     boot_vs_typ = ev.day_block_bootstrap(
-        {k: abs_err[k] for k in ("typical_by_hour", "lightgbm", "lightgbm_l1", "hist_gbm_l1", "ridge", "random_forest")},
+        {k: abs_err[k] for k in ("typical_by_hour", "lightgbm", "lightgbm_l1", "hist_gbm_l1", "ensemble_l1", "ridge", "random_forest")},
         days,
         ref="typical_by_hour",
     )
@@ -218,7 +237,7 @@ def main():
                  "interval": [float(q_lo), float(q_hi)], "routes": sorted(hourly["route_code"].unique()),
                  "horizon": HORIZON}, ARTIFACTS / "traffic_model.joblib")
     out = test[["route_code", "origin", "target_time", "target"]].copy()
-    for m in ("persistence", "typical_by_hour", "lightgbm", "lightgbm_l1", "hist_gbm_l1"):
+    for m in ("persistence", "typical_by_hour", "lightgbm", "lightgbm_l1", "hist_gbm_l1", "ensemble_l1"):
         out[m] = preds[m]
     out["served"] = preds[served_name]
     out.to_csv(ARTIFACTS / "traffic_test_predictions.csv", index=False)
