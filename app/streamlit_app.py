@@ -86,6 +86,7 @@ def render_driver_chart(drivers: list[dict], unit_label: str):
     if not drivers:
         return
     df = pd.DataFrame(drivers)
+    df["value"] = df["value"].map(lambda v: "missing" if v is None or pd.isna(v) else str(v))
     chart = (
         alt.Chart(df)
         .mark_bar()
@@ -97,8 +98,8 @@ def render_driver_chart(drivers: list[dict], unit_label: str):
         )
         .properties(height=180)
     )
-    st.altair_chart(chart, use_container_width=True)
-    st.dataframe(df[["feature", "value", "shap_impact", "direction"]], use_container_width=True, hide_index=True)
+    st.altair_chart(chart, width="stretch")
+    st.dataframe(df[["feature", "value", "shap_impact", "direction"]], width="stretch", hide_index=True)
     st.caption("Local SHAP drivers explain what the model relied on for this specific input, not causal effects.")
 
 
@@ -126,7 +127,7 @@ def render_reliability_chart(rel_rows: list[dict]):
             ],
         )
     )
-    st.altair_chart((ref_line + pts).properties(height=260), use_container_width=True)
+    st.altair_chart((ref_line + pts).properties(height=260), width="stretch")
 
 
 traffic = read_json("traffic_results.json")
@@ -190,6 +191,8 @@ elif page == "Congestion forecast":
             route_dists = dict(zip(routes["route_code"], routes["median_distance_km"]))
 
         code = st.selectbox("Route (Bangalore)", bundle["routes"], format_func=lambda c: names.get(c, c))
+        if code is None:
+            st.stop()
         p = preds[preds["route_code"] == code].set_index("target_time").sort_index()
         served_name = traffic.get("served_model", bundle.get("model_name", "lightgbm"))
         pred_col = "served" if "served" in p.columns else (served_name if served_name in p.columns else "lightgbm")
@@ -208,7 +211,8 @@ elif page == "Congestion forecast":
         txt = st.text_input("Recent hourly travel times in minutes, oldest first (at least 2)", "28, 30, 33, 35, 36, 34")
         c1, c2 = st.columns(2)
         last = c1.text_input("Time of the last reading (YYYY-MM-DD HH:MM)", "2026-12-01 10:00")
-        default_dist = float(route_dists.get(code, 10.3))
+        raw_dist = route_dists.get(code, 10.3)
+        default_dist = float(raw_dist) if raw_dist is not None and pd.notna(raw_dist) else 10.3
         default_dist = min(100.0, max(0.5, default_dist))
         dist = c2.number_input("Route distance (km)", min_value=0.5, max_value=100.0, value=default_dist, step=0.1, key=f"dist_{code}")
 
@@ -247,6 +251,8 @@ elif page == "Crash severity":
             "are only known after a crash is reported. Illustrative inputs are not predictions for a real incident."
         )
         section = st.selectbox("Highway section (constrains valid km chainage)", list(CORRIDOR_BOUNDS))
+        if section is None:
+            st.stop()
         lo_km, hi_km, mid_km = CORRIDOR_BOUNDS[section]
 
         vals = {}
@@ -290,7 +296,7 @@ elif page == "Crash severity":
                     st.markdown("**Binary calibrated probabilities (sum = 100%)**")
                     st.dataframe(
                         pd.DataFrame([{"Class": k, "Probability": f"{v:.1%}"} for k, v in r["probabilities"].items()]),
-                        use_container_width=True,
+                        width="stretch",
                         hide_index=True,
                     )
                 if r.get("severity_class_probabilities"):
@@ -298,7 +304,7 @@ elif page == "Crash severity":
                         st.markdown("**3-class severity probabilities (uncalibrated RF, sum = 100%)**")
                         st.dataframe(
                             pd.DataFrame([{"Class": k, "Probability": f"{v:.1%}"} for k, v in r["severity_class_probabilities"].items()]),
-                            use_container_width=True,
+                            width="stretch",
                             hide_index=True,
                         )
                 st.markdown("**Top per-prediction SHAP drivers (Fatal-risk model)**")
@@ -333,7 +339,7 @@ elif page == "Crash severity":
                 with rc1:
                     render_reliability_chart(fr["reliability_calibrated"])
                 with rc2:
-                    st.dataframe(pd.DataFrame(fr["reliability_calibrated"]), use_container_width=True, hide_index=True)
+                    st.dataframe(pd.DataFrame(fr["reliability_calibrated"]), width="stretch", hide_index=True)
 
         if "shap_global_mean_abs_fatal_risk" in fr:
             st.subheader("Global drivers (SHAP on served calibrated model, post-crash features)")
@@ -346,6 +352,8 @@ elif page == "Hotspots":
         unavailable("Hotspot results", "Run `python -m citypulse.train_crash <csv>`.")
     else:
         sec = st.selectbox("Highway section", list(crash["hotspots"]))
+        if sec is None:
+            st.stop()
         h = crash["hotspots"][sec]
         if "corridor_summary" in h:
             cs = h["corridor_summary"]
@@ -381,7 +389,7 @@ elif page == "Hotspots":
                 )
                 .properties(height=240)
             )
-            st.altair_chart(strip, use_container_width=True)
+            st.altair_chart(strip, width="stretch")
             st.caption("No latitude/longitude coordinates exist in the Zenodo CSV; hotspots are localized along 1-D km chainage.")
 
         if "fixed_1km_bins" in h:
@@ -401,17 +409,17 @@ elif page == "Hotspots":
                 )
             t1, t2 = st.tabs(["Top 15 by crash count", "Top 15 candidate bins by severe share (low95, n>=10)"])
             with t1:
-                st.dataframe(pd.DataFrame(fb["top_by_count"]), use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame(fb["top_by_count"]), width="stretch", hide_index=True)
             with t2:
-                st.dataframe(pd.DataFrame(fb["top_by_severe_low95_min10"]), use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame(fb["top_by_severe_low95_min10"]), width="stretch", hide_index=True)
             st.caption("Crash-density stability: bins ranked by prior-year crash count; measures share of next-year crashes captured vs 10 / active bins. Tests whether crash density persists (not severity). NH-2 has only one test year (2017).")
-            st.dataframe(pd.DataFrame(fb["stability_top10"]), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(fb["stability_top10"]), width="stretch", hide_index=True)
 
         st.subheader("Method 2: 1-D DBSCAN (eps = 0.5 km, min_samples = 5)")
         st.write(f"{h['n_segments']} segments found; top 15 shown. On dense corridors, fixed-radius DBSCAN chains crashes into multi-kilometre segments.")
-        st.dataframe(pd.DataFrame(h["segments"]), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(h["segments"]), width="stretch", hide_index=True)
         st.caption("DBSCAN stability: `captured_share` should beat `random_expected_share`; chaining can push both near 1.0.")
-        st.dataframe(pd.DataFrame(h["stability"]), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(h["stability"]), width="stretch", hide_index=True)
 
 else:
     st.title("Model evaluation")
@@ -429,7 +437,7 @@ else:
             }
             for m, v in traffic["final_test"].items()
         ]
-        st.dataframe(pd.DataFrame(rows).sort_values("MAE (min)"), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(rows).sort_values("MAE (min)"), width="stretch", hide_index=True)
         for n in traffic.get("notes", []):
             st.caption("• " + n)
     else:
@@ -455,7 +463,7 @@ else:
                 "Fatal recall (Wilson 95%)": f"{fr_rec['k']}/{fr_rec['n']} ({fr_rec['wilson95'][0]:.2f}–{fr_rec['wilson95'][1]:.2f})",
                 "Fatal precision": f"{fr_pre['k']}/{fr_pre['n']} ({fr_pre['value']:.1%})" if fr_pre["value"] is not None else "n/a",
             })
-        st.dataframe(pd.DataFrame(eval_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(eval_rows), width="stretch", hide_index=True)
 
         cm_labels = ["Fatal", "Grievous", "Minor/none"] if crash["target_mode"] == "3class" else ["Non-Fatal", "Fatal"]
         cm_cols = st.columns(2)
@@ -467,7 +475,7 @@ else:
                 with cm_cols[idx % 2]:
                     st.markdown(f"**{title}** (`{v['selected']['model']}`)")
                     cm_df = pd.DataFrame(cm, index=[f"Actual {l}" for l in cm_labels], columns=[f"Pred {l}" for l in cm_labels])
-                    st.dataframe(cm_df, use_container_width=True)
+                    st.dataframe(cm_df, width="stretch")
 
         fr = crash.get("fatal_risk", {})
         if "reliability_calibrated" in fr:
