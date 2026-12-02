@@ -5,5 +5,3 @@ data/
 artifacts/*.log
 .pytest_cache/
 .ruff_cache/
-deploy/cloudflare-worker/node_modules/
-deploy/cloudflare-worker/.wrangler/

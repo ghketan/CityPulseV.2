@@ -1,33 +1,33 @@
-FROM python:3.12-slim
+FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/backend \
-    PORT=7860
+    PORT=10000 \
+    OMP_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    NUMBA_CACHE_DIR=/tmp/numba_cache
 
 # libgomp1 is required by LightGBM on Linux
 RUN apt-get update && \
     apt-get install -y --no-install-recommends libgomp1 && \
     rm -rf /var/lib/apt/lists/*
 
-# Non-root user (UID 1000 is required by Hugging Face Spaces)
-RUN useradd -m -u 1000 user
+RUN useradd -m -u 1000 appuser
 
 WORKDIR /app
 
 COPY requirements-prod.txt ./
-RUN pip install --no-cache-dir -r requirements-prod.txt
+RUN pip install --no-cache-dir --prefer-binary -r requirements-prod.txt
 
-COPY --chown=user:user backend ./backend
-COPY --chown=user:user frontend ./frontend
-COPY --chown=user:user artifacts ./artifacts
-COPY --chown=user:user run.py ./run.py
+COPY --chown=appuser:appuser backend ./backend
+COPY --chown=appuser:appuser frontend ./frontend
+COPY --chown=appuser:appuser artifacts ./artifacts
+COPY --chown=appuser:appuser run.py ./run.py
 
-USER user
+USER appuser
 
-EXPOSE 7860
+EXPOSE 10000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"7860\")}/api/v1/health', timeout=3)" || exit 1
-
-CMD ["sh", "-c", "exec uvicorn citypulse.api:app --app-dir backend --host 0.0.0.0 --port ${PORT:-7860}"]
+CMD ["sh", "-c", "exec uvicorn citypulse.api:app --app-dir backend --host 0.0.0.0 --port ${PORT:-10000} --workers 1"]
