@@ -1,0 +1,56 @@
+rows: features=103559 dev=86232 test=17327; test starts after 2026-10-07 10:00:00
+ridge [1.92, 1.92, 1.92]
+lightgbm [1.607, 1.566, 1.55, 1.522]
+random_forest [1.536]
+{
+ "persistence": {
+  "mae": 2.981,
+  "ci": [
+   2.791,
+   3.16
+  ]
+ },
+ "dummy_mean": {
+  "mae": 9.211,
+  "ci": [
+   8.933,
+   9.493
+  ]
+ },
+ "typical_by_hour": {
+  "mae": 2.251,
+  "ci": [
+   1.997,
+   2.534
+  ]
+ },
+ "same_hour_last_week": {
+  "mae": 3.014,
+  "ci": [
+   2.627,
+   3.436
+  ]
+ },
+ "ridge": {
+  "mae": 1.911,
+  "ci": [
+   1.817,
+   2.011
+  ]
+ },
+ "random_forest": {
+  "mae": 1.588,
+  "ci": [
+   1.511,
+   1.666
+  ]
+ },
+ "lightgbm": {
+  "mae": 1.586,
+  "ci": [
+   1.513,
+   1.66
+  ]
+ }
+}
+runtime 199.3 s

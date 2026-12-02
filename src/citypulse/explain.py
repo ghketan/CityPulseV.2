@@ -1,0 +1,163 @@
+"""SHAP explainability (global and per-prediction) and probability-calibration helpers.
+
+Explanations describe what the trained model relies on, not causal mechanisms.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import shap
+from sklearn.calibration import CalibratedClassifierCV
+from sklearn.pipeline import Pipeline
+
+
+def reliability_bins(y_true, p, bins: int = 5) -> list[dict]:
+    """Quantile-binned reliability table comparing mean predicted probability vs observed rate."""
+    p = np.asarray(p, dtype=float)
+    y_true = np.asarray(y_true, dtype=float)
+    if len(p) == 0:
+        return []
+    edges = np.unique(np.quantile(p, np.linspace(0, 1, bins + 1)))
+    if len(edges) < 2:
+        return [{"mean_predicted": float(p.mean()), "observed_rate": float(y_true.mean()), "n": int(len(p))}]
+    idx = np.clip(np.digitize(p, edges[1:-1]), 0, len(edges) - 2)
+    return [
+        {
+            "mean_predicted": float(p[idx == b].mean()),
+            "observed_rate": float(y_true[idx == b].mean()),
+            "n": int((idx == b).sum()),
+        }
+        for b in range(len(edges) - 1)
+        if (idx == b).any()
+    ]
+
+
+def _extract_positive_class_shap(sv) -> np.ndarray:
+    """Normalize SHAP output across versions/models to a 2-D array (n_samples, n_features) for class 1."""
+    if isinstance(sv, list):
+        sv = sv[1] if len(sv) > 1 else sv[0]
+    arr = np.asarray(sv, dtype=float)
+    if arr.ndim == 3:
+        arr = arr[:, :, 1] if arr.shape[2] > 1 else arr[:, :, 0]
+    if arr.ndim == 1:
+        arr = arr.reshape(1, -1)
+    return arr
+
+
+def _strip_prefix(name: str) -> str:
+    return name.split("__", 1)[-1]
+
+
+def _aggregate_ohe_shap(sv: np.ndarray, transformed_names: list[str], raw_features: list[str]) -> tuple[np.ndarray, list[str]]:
+    """Aggregate one-hot encoded column SHAP values back to their original raw feature names."""
+    clean_names = [_strip_prefix(n) for n in transformed_names]
+    if clean_names == list(raw_features):
+        return sv, list(raw_features)
+
+    # Sort raw features longest-first so prefix matching maps OHE columns (e.g. `col_val`) unambiguously.
+    by_len = sorted(raw_features, key=len, reverse=True)
+    agg = np.zeros((sv.shape[0], len(raw_features)), dtype=float)
+    raw_idx = {f: i for i, f in enumerate(raw_features)}
+    for j, cname in enumerate(clean_names):
+        matched = None
+        if cname in raw_idx:
+            matched = cname
+        else:
+            for rf in by_len:
+                if cname.startswith(rf + "_"):
+                    matched = rf
+                    break
+        if matched is not None:
+            agg[:, raw_idx[matched]] += sv[:, j]
+    return agg, list(raw_features)
+
+
+def _pipeline_shap_matrix(pipe: Pipeline, X: pd.DataFrame, background: pd.DataFrame | None = None) -> tuple[np.ndarray, list[str]]:
+    """Compute class-1 SHAP matrix for a sklearn Pipeline (preprocessor + tree or linear classifier)."""
+    enc, clf = pipe.steps[0][1], pipe.steps[-1][1]
+    raw_features = list(X.columns)
+    Xt_raw = enc.transform(X)
+    if hasattr(Xt_raw, "toarray"):
+        Xt_raw = Xt_raw.toarray()
+    t_names = list(enc.get_feature_names_out())
+    Xt = pd.DataFrame(Xt_raw, columns=[_strip_prefix(n) for n in t_names])
+
+    if hasattr(clf, "coef_"):
+        bg_df = background if background is not None else X
+        bg_raw = enc.transform(bg_df)
+        if hasattr(bg_raw, "toarray"):
+            bg_raw = bg_raw.toarray()
+        ex = shap.LinearExplainer(clf, bg_raw)
+        sv = _extract_positive_class_shap(ex.shap_values(Xt_raw))
+    else:
+        ex = shap.TreeExplainer(clf)
+        sv = _extract_positive_class_shap(ex.shap_values(Xt))
+
+    return _aggregate_ohe_shap(sv, t_names, raw_features)
+
+
+def _crash_shap_matrix(model, X: pd.DataFrame, background: pd.DataFrame | None = None) -> tuple[np.ndarray, list[str]]:
+    """Compute SHAP values for either a single Pipeline or a fitted CalibratedClassifierCV ensemble."""
+    if isinstance(model, CalibratedClassifierCV):
+        mats = []
+        names = list(X.columns)
+        for cc in model.calibrated_classifiers_:
+            mat, names = _pipeline_shap_matrix(cc.estimator, X, background=background)
+            mats.append(mat)
+        return np.mean(mats, axis=0), names
+    return _pipeline_shap_matrix(model, X, background=background)
+
+
+def global_shap_traffic(model, X_sample: pd.DataFrame, features: list[str]) -> dict[str, float]:
+    """Global mean |SHAP| (in minutes) for the served LightGBM traffic forecasting model."""
+    expl = shap.TreeExplainer(model)
+    sv = np.asarray(expl.shap_values(X_sample[features]), dtype=float)
+    if sv.ndim == 1:
+        sv = sv.reshape(1, -1)
+    means = np.abs(sv).mean(axis=0).round(4).tolist()
+    return dict(sorted(zip(features, means), key=lambda kv: -kv[1]))
+
+
+def local_shap_traffic(model, row: pd.DataFrame, features: list[str], top_k: int = 5) -> list[dict]:
+    """Per-prediction top SHAP drivers (in minutes) for a single traffic forecast row."""
+    expl = shap.TreeExplainer(model)
+    sv = np.asarray(expl.shap_values(row[features]), dtype=float)
+    vals = sv[0] if sv.ndim == 2 else sv
+    drivers = []
+    for feat, impact in zip(features, vals.tolist()):
+        raw_val = row[feat].iloc[0]
+        val_out = None if pd.isna(raw_val) else (round(float(raw_val), 3) if isinstance(raw_val, (int, float, np.number)) else str(raw_val))
+        drivers.append({
+            "feature": feat,
+            "value": val_out,
+            "shap_impact": round(float(impact), 4),
+            "direction": "increases_travel_time" if impact >= 0 else "decreases_travel_time",
+        })
+    drivers.sort(key=lambda d: -abs(d["shap_impact"]))
+    return drivers[:top_k]
+
+
+def global_shap_crash(model, X: pd.DataFrame, max_rows: int = 500, background: pd.DataFrame | None = None) -> dict[str, float]:
+    """Global mean |SHAP| for the served crash Fatal-risk model (supports CalibratedClassifierCV, trees, and logreg)."""
+    X_sub = X.iloc[:max_rows]
+    sv, names = _crash_shap_matrix(model, X_sub, background=background)
+    means = np.abs(sv).mean(axis=0).round(4).tolist()
+    return dict(sorted(zip(names, means), key=lambda kv: -kv[1]))
+
+
+def local_shap_crash(model, X_row: pd.DataFrame, top_k: int = 5, background: pd.DataFrame | None = None) -> list[dict]:
+    """Per-prediction top SHAP drivers for a single crash input using the served model."""
+    sv, names = _crash_shap_matrix(model, X_row, background=background)
+    vals = sv[0]
+    drivers = []
+    for feat, impact in zip(names, vals.tolist()):
+        raw_val = X_row[feat].iloc[0]
+        val_out = None if pd.isna(raw_val) else (round(float(raw_val), 3) if isinstance(raw_val, (int, float, np.number)) else str(raw_val))
+        drivers.append({
+            "feature": feat,
+            "value": val_out,
+            "shap_impact": round(float(impact), 4),
+            "direction": "increases_fatal_risk" if impact >= 0 else "decreases_fatal_risk",
+        })
+    drivers.sort(key=lambda d: -abs(d["shap_impact"]))
+    return drivers[:top_k]

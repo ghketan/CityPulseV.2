@@ -1,0 +1,426 @@
+{
+  "task": "1-hour-ahead travel-time forecast (Google Maps estimates, Bangalore, 13 routes)",
+  "horizon_hours": 1,
+  "data_quality": {
+    "clean_report": {
+      "rows_in": 124468,
+      "after_dedup": 124468,
+      "after_positive_check": 124468,
+      "dropped_implausible_speed": 1,
+      "rows_out": 124467
+    },
+    "routes": 13,
+    "first_timestamp": "2025-09-25 14:25:00",
+    "last_timestamp": "2026-12-02 09:45:00",
+    "median_gap_minutes": 60.0,
+    "gaps_over_6h": 40,
+    "longest_gap_hours": 437.35,
+    "hourly_grid_rows": 134659,
+    "hourly_missing_share": 0.1346215254828864,
+    "weather_missing_share": 0.7090336472024938
+  },
+  "split": {
+    "final_test_start_exclusive": "2026-10-07 10:00:00",
+    "n_dev": 86232,
+    "n_test": 17327,
+    "rolling_folds": [
+      {
+        "test_start": "2026-06-17 10:00:00",
+        "test_end": "2026-07-15 10:00:00"
+      },
+      {
+        "test_start": "2026-07-15 10:00:00",
+        "test_end": "2026-08-12 10:00:00"
+      },
+      {
+        "test_start": "2026-08-12 10:00:00",
+        "test_end": "2026-09-09 10:00:00"
+      },
+      {
+        "test_start": "2026-09-09 10:00:00",
+        "test_end": "2026-10-07 10:00:00"
+      }
+    ]
+  },
+  "selected_params": {
+    "ridge": {
+      "alpha": 10.0
+    },
+    "lightgbm": {
+      "num_leaves": 31,
+      "n_estimators": 400
+    },
+    "random_forest": {}
+  },
+  "rolling_origin_cv": {
+    "models": {
+      "ridge": [
+        {
+          "params": {
+            "alpha": 1.0
+          },
+          "fold_mae": [
+            1.8353229772135262,
+            1.8896439284577142,
+            1.963373955155688,
+            1.9932141186095054
+          ],
+          "mean_mae": 1.9203887448591084
+        },
+        {
+          "params": {
+            "alpha": 10.0
+          },
+          "fold_mae": [
+            1.834414909796525,
+            1.8894516854474244,
+            1.9636050278710386,
+            1.9933988949615784
+          ],
+          "mean_mae": 1.9202176295191415
+        },
+        {
+          "params": {
+            "alpha": 100.0
+          },
+          "fold_mae": [
+            1.831134537673626,
+            1.8892631313970147,
+            1.9652853805626558,
+            1.9954691684377777
+          ],
+          "mean_mae": 1.9202880545177685
+        }
+      ],
+      "lightgbm": [
+        {
+          "params": {
+            "num_leaves": 15,
+            "n_estimators": 200
+          },
+          "fold_mae": [
+            1.4795974422040028,
+            1.5415520814633514,
+            1.6858965826417063,
+            1.7191096074951273
+          ],
+          "mean_mae": 1.606538928451047
+        },
+        {
+          "params": {
+            "num_leaves": 15,
+            "n_estimators": 400
+          },
+          "fold_mae": [
+            1.4411956831738604,
+            1.506579784831078,
+            1.640584314951415,
+            1.6773596872578624
+          ],
+          "mean_mae": 1.566429867553554
+        },
+        {
+          "params": {
+            "num_leaves": 31,
+            "n_estimators": 200
+          },
+          "fold_mae": [
+            1.423857799653973,
+            1.4762671946295174,
+            1.6384003962836573,
+            1.6600198498105094
+          ],
+          "mean_mae": 1.5496363100944142
+        },
+        {
+          "params": {
+            "num_leaves": 31,
+            "n_estimators": 400
+          },
+          "fold_mae": [
+            1.4004358560945258,
+            1.4556962094708068,
+            1.6005520342176416,
+            1.6294357396468713
+          ],
+          "mean_mae": 1.5215299598574612
+        }
+      ],
+      "random_forest": [
+        {
+          "params": {},
+          "fold_mae": [
+            1.3976246358883804,
+            1.4755636544489565,
+            1.6225766213486663,
+            1.6362116799808062
+          ],
+          "mean_mae": 1.5329941479167024
+        }
+      ]
+    },
+    "baselines": {
+      "persistence": {
+        "fold_mae": [
+          2.96875,
+          3.140869768529343,
+          2.992806590091658,
+          3.051126415314579
+        ],
+        "mean_mae": 3.0383881934838954
+      },
+      "dummy_mean": {
+        "fold_mae": [
+          9.155127764557106,
+          9.645671242827751,
+          9.319902473616052,
+          9.47460819154941
+        ],
+        "mean_mae": 9.398827418137579
+      },
+      "typical_by_hour": {
+        "fold_mae": [
+          1.9425527950913866,
+          2.387632414913291,
+          2.2764229141790917,
+          2.330426842423064
+        ],
+        "mean_mae": 2.234258741651708
+      },
+      "same_hour_last_week": {
+        "fold_mae": [
+          1.7994505494505495,
+          1.7829085807809213,
+          2.5464671075530805,
+          2.725458153379246
+        ],
+        "mean_mae": 2.2135710977909495
+      }
+    }
+  },
+  "final_test": {
+    "persistence": {
+      "mae": 2.9808968661626363,
+      "mae_ci95": [
+        2.7913416864055445,
+        3.16041071857726
+      ],
+      "rmse": 4.205765458544225,
+      "congestion_class": {
+        "macro_f1": 0.7658937008051087,
+        "macro_f1_ci95": [
+          0.7589902242360255,
+          0.7729963155812888
+        ]
+      }
+    },
+    "dummy_mean": {
+      "mae": 9.211100355729005,
+      "mae_ci95": [
+        8.933035562592552,
+        9.493154292262327
+      ],
+      "mae_diff_vs_ref": 6.23020348956637,
+      "mae_diff_ci95": [
+        6.1000460110408845,
+        6.366690231735562
+      ],
+      "rmse": 11.523461672099238,
+      "congestion_class": {
+        "macro_f1": 0.3046995480041393,
+        "macro_f1_ci95": [
+          0.2991976261270807,
+          0.3103857472929834
+        ]
+      }
+    },
+    "typical_by_hour": {
+      "mae": 2.2513826711025566,
+      "mae_ci95": [
+        1.9969710331263058,
+        2.5344967343828535
+      ],
+      "mae_diff_vs_ref": -0.7295141950600794,
+      "mae_diff_ci95": [
+        -1.0630048331410256,
+        -0.32320415726761087
+      ],
+      "rmse": 3.6012345547378297,
+      "congestion_class": {
+        "macro_f1": 0.8464681082207798,
+        "macro_f1_ci95": [
+          0.8411180310313325,
+          0.8518299667356186
+        ]
+      }
+    },
+    "same_hour_last_week": {
+      "mae": 3.014255208633924,
+      "mae_ci95": [
+        2.6268844580551485,
+        3.4362056879664102
+      ],
+      "mae_diff_vs_ref": 0.033358342471287585,
+      "mae_diff_ci95": [
+        -0.3947553864814347,
+        0.5048159151659493
+      ],
+      "rmse": 5.127744258635598,
+      "congestion_class": {
+        "macro_f1": 0.796992415275586,
+        "macro_f1_ci95": [
+          0.791411786523335,
+          0.802823337348527
+        ]
+      }
+    },
+    "ridge": {
+      "mae": 1.9106211458485942,
+      "mae_ci95": [
+        1.8165100953080056,
+        2.0114395933362874
+      ],
+      "mae_diff_vs_ref": -1.0702757203140423,
+      "mae_diff_ci95": [
+        -1.2189919909467548,
+        -0.9165489872576819
+      ],
+      "rmse": 2.8356635571717392,
+      "congestion_class": {
+        "macro_f1": 0.8616844384405892,
+        "macro_f1_ci95": [
+          0.8566034010842792,
+          0.866894881533295
+        ]
+      }
+    },
+    "random_forest": {
+      "mae": 1.5862489602318526,
+      "mae_ci95": [
+        1.5095286032223003,
+        1.6629753139752375
+      ],
+      "mae_diff_vs_ref": -1.3946479059307837,
+      "mae_diff_ci95": [
+        -1.538517510250171,
+        -1.2432708603536613
+      ],
+      "rmse": 2.4429288262250153,
+      "congestion_class": {
+        "macro_f1": 0.8891588556494545,
+        "macro_f1_ci95": [
+          0.884620161029663,
+          0.8939657473942689
+        ]
+      }
+    },
+    "lightgbm": {
+      "mae": 1.5861490827816636,
+      "mae_ci95": [
+        1.5125605501833166,
+        1.6595866184163492
+      ],
+      "mae_diff_vs_ref": -1.394747783380973,
+      "mae_diff_ci95": [
+        -1.5398404546300175,
+        -1.2426394813095676
+      ],
+      "rmse": 2.395775499490814,
+      "congestion_class": {
+        "macro_f1": 0.8896084473081274,
+        "macro_f1_ci95": [
+          0.8852954988350763,
+          0.8942820336527529
+        ]
+      }
+    }
+  },
+  "final_test_vs_typical_by_hour": {
+    "typical_by_hour": {
+      "mae": 2.2513826711025566,
+      "mae_ci95": [
+        1.9969710331263058,
+        2.5344967343828535
+      ]
+    },
+    "lightgbm": {
+      "mae": 1.5861490827816636,
+      "mae_ci95": [
+        1.5125605501833166,
+        1.6595866184163492
+      ],
+      "mae_diff_vs_ref": -0.6652335883208935,
+      "mae_diff_ci95": [
+        -0.9503892478474272,
+        -0.43460334173915327
+      ]
+    },
+    "ridge": {
+      "mae": 1.9106211458485942,
+      "mae_ci95": [
+        1.8165100953080056,
+        2.0114395933362874
+      ],
+      "mae_diff_vs_ref": -0.3407615252539629,
+      "mae_diff_ci95": [
+        -0.6234947171686347,
+        -0.10529481755683086
+      ]
+    },
+    "random_forest": {
+      "mae": 1.5862489602318526,
+      "mae_ci95": [
+        1.5095286032223003,
+        1.6629753139752375
+      ],
+      "mae_diff_vs_ref": -0.6651337108707046,
+      "mae_diff_ci95": [
+        -0.947028816926928,
+        -0.43222871143152297
+      ]
+    }
+  },
+  "interval_90pct": {
+    "lower_offset": -3.5192675261263338,
+    "upper_offset": 4.1656578794541,
+    "empirical_coverage_on_test": 0.8997518324003001
+  },
+  "shap_global_mean_abs": {
+    "dur_lag_0": 6.1487,
+    "dur_same_hour_yesterday": 1.6655,
+    "dur_same_hour_last_week": 1.462,
+    "target_hour_cos": 1.1427,
+    "target_hour_sin": 0.4573,
+    "dur_lag_24": 0.3026,
+    "roll_mean_24": 0.2629,
+    "roll_mean_3": 0.2574,
+    "dur_lag_6": 0.2032,
+    "target_dow_sin": 0.1418,
+    "distance": 0.1249,
+    "roll_std_6": 0.1066,
+    "target_dow_cos": 0.0848,
+    "route_id": 0.0693,
+    "dur_lag_12": 0.0633,
+    "roll_mean_6": 0.0557,
+    "dur_lag_2": 0.0539,
+    "dur_lag_1": 0.0499,
+    "dur_lag_3": 0.0415,
+    "target_is_weekend": 0.0231
+  },
+  "congestion_class_edges": [
+    1.3,
+    1.7
+  ],
+  "test_class_share": {
+    "free-flowing": 0.3537253996652623,
+    "moderate": 0.22762163098055058,
+    "heavy": 0.4186529693541871
+  },
+  "notes": [
+    "MAE intervals use a whole-day block bootstrap (autocorrelation-aware).",
+    "Macro-F1 intervals resample rows independently, so they are TOO NARROW; treat them as lower bounds on uncertainty.",
+    "Targets are Google Maps travel-time estimates in whole minutes, not road-sensor measurements.",
+    "Class thresholds (delay index 1.3 and 1.7 vs per-route 10th-percentile duration) are a design choice, not a standard."
+  ],
+  "runtime_seconds": 49.7
+}

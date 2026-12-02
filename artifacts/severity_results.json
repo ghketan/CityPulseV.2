@@ -1,0 +1,1422 @@
+{
+  "prepare": {
+    "rows": 3253,
+    "date_parse_rate": 0.9996925914540424,
+    "dates_out_of_range_nulled": 1,
+    "hour_parse_rate": 1.0,
+    "chainage_parse_rate": 0.9987703658161697,
+    "chainage_out_of_range_nulled": 3,
+    "rows_with_valid_severity": 3253,
+    "rows_with_valid_date": 3252
+  },
+  "audit": {
+    "columns": [
+      "Sl No",
+      "Accident_Index",
+      "Date",
+      "Day_of_Week",
+      "Time_of_Accident",
+      "Accident_Location_A",
+      "Accident_Location_A_Chainage_km",
+      "Accident_Location_A_Chainage_km_RoadSide",
+      "Nature_of_Accident_B1",
+      "Nature_of_Accident_B2",
+      "Nature_of_Accident_B3",
+      "Accident_Severity_C",
+      "Classification_of_Accident_C1",
+      "Classification_of_Accident_C2",
+      "Classification_of_Accident_C3",
+      "Causes_D1",
+      "Causes_D2",
+      "Causes_D3",
+      "Causes_D4",
+      "Causes_D5",
+      "Road_Feature_E",
+      "Road_Condition_F",
+      "Intersection_Type_G",
+      "Weather_Conditions_H",
+      "Vehicle_Type_Involved_J_V1",
+      "Vehicle_Type_Involved_J_V2",
+      "Vehicle_Type_Involved_J_V3",
+      "Vehicle_Type_Involved_J_V4",
+      "Number_of_Vehicles",
+      "Number_of_Casualties_Fatel",
+      "Number_of_Casualties_GrievousInjury",
+      "Number_of_Casualties_MinorInjury",
+      "Number_of_Casualties_NotInjured",
+      "Number_of_Casualties",
+      "Remarks"
+    ],
+    "missing_share": {
+      "Sl No": 0.0,
+      "Accident_Index": 0.0,
+      "Date": 0.0,
+      "Day_of_Week": 0.0,
+      "Time_of_Accident": 0.0,
+      "Accident_Location_A": 0.0,
+      "Accident_Location_A_Chainage_km": 0.0,
+      "Accident_Location_A_Chainage_km_RoadSide": 0.0,
+      "Nature_of_Accident_B1": 0.0003074085459575776,
+      "Nature_of_Accident_B2": 0.9972333230863818,
+      "Nature_of_Accident_B3": 0.9996925914540424,
+      "Accident_Severity_C": 0.0,
+      "Classification_of_Accident_C1": 0.0003074085459575776,
+      "Classification_of_Accident_C2": 0.9259145404242238,
+      "Classification_of_Accident_C3": 0.9984629572702121,
+      "Causes_D1": 0.0003074085459575776,
+      "Causes_D2": 0.9428220104518905,
+      "Causes_D3": 0.9904703350753151,
+      "Causes_D4": 0.9987703658161697,
+      "Causes_D5": 1.0,
+      "Road_Feature_E": 0.0,
+      "Road_Condition_F": 0.0003074085459575776,
+      "Intersection_Type_G": 0.5745465723947125,
+      "Weather_Conditions_H": 0.006762988011066708,
+      "Vehicle_Type_Involved_J_V1": 0.0,
+      "Vehicle_Type_Involved_J_V2": 0.7675991392560714,
+      "Vehicle_Type_Involved_J_V3": 0.9984629572702121,
+      "Vehicle_Type_Involved_J_V4": 0.9996925914540424,
+      "Number_of_Vehicles": 0.0,
+      "Number_of_Casualties_Fatel": 0.914847832769751,
+      "Number_of_Casualties_GrievousInjury": 0.6043652013525976,
+      "Number_of_Casualties_MinorInjury": 0.5259760221334153,
+      "Number_of_Casualties_NotInjured": 0.8401475561020596,
+      "Number_of_Casualties": 0.0,
+      "Remarks": 1.0
+    },
+    "used_as_features": [
+      "Accident_Location_A",
+      "Road_Feature_E",
+      "Road_Condition_F",
+      "Intersection_Type_G",
+      "Weather_Conditions_H",
+      "Nature_of_Accident_B1",
+      "Vehicle_Type_Involved_J_V1",
+      "Vehicle_Type_Involved_J_V2",
+      "Number_of_Vehicles"
+    ],
+    "excluded_post_incident_or_outcome": [
+      "Classification_of_Accident_C1",
+      "Classification_of_Accident_C2",
+      "Classification_of_Accident_C3",
+      "Causes_D1",
+      "Causes_D2",
+      "Causes_D3",
+      "Causes_D4",
+      "Causes_D5",
+      "Number_of_Casualties_Fatel",
+      "Number_of_Casualties_GrievousInjury",
+      "Number_of_Casualties_MinorInjury",
+      "Number_of_Casualties_NotInjured",
+      "Number_of_Casualties",
+      "Remarks",
+      "Accident_Index",
+      "Sl No",
+      "Accident_Severity_C"
+    ],
+    "excluded_too_sparse": [
+      "Nature_of_Accident_B2",
+      "Nature_of_Accident_B3",
+      "Vehicle_Type_Involved_J_V3",
+      "Vehicle_Type_Involved_J_V4"
+    ],
+    "unreviewed_columns_need_owner_decision": [],
+    "expected_but_absent": [],
+    "date_range_by_section": {
+      "unknown": [
+        "2015-06-30 00:00:00",
+        "2017-05-21 00:00:00"
+      ],
+      "NH-9 Pune-Solapur": [
+        "2013-01-05 00:00:00",
+        "2018-12-30 00:00:00"
+      ],
+      "NH-2 Barwa-Adda-Panagarh": [
+        "2015-01-01 00:00:00",
+        "2017-12-31 00:00:00"
+      ]
+    },
+    "severity_counts_by_section": {
+      "unknown": {
+        "Fatal": 2,
+        "Minor": 2
+      },
+      "NH-9 Pune-Solapur": {
+        "Minor": 519,
+        "Grievous": 431,
+        "No injury": 328,
+        "Fatal": 119
+      },
+      "NH-2 Barwa-Adda-Panagarh": {
+        "Grievous": 784,
+        "Minor": 730,
+        "No injury": 185,
+        "Fatal": 153
+      }
+    },
+    "duplicate_rows": 0
+  },
+  "time_split": {
+    "NH-9 Pune-Solapur": {
+      "train_years": [
+        2013,
+        2014,
+        2015,
+        2017
+      ],
+      "test_year": 2018
+    },
+    "NH-2 Barwa-Adda-Panagarh": {
+      "train_years": [
+        2015,
+        2016
+      ],
+      "test_year": 2017
+    }
+  },
+  "target_mode": "3class",
+  "dropped_unknown_section_rows": 4,
+  "test_counts_3class": {
+    "Minor/none": 487,
+    "Grievous": 426,
+    "Fatal": 91
+  },
+  "n_train": 2244,
+  "n_test": 1004,
+  "models": {
+    "report_time": {
+      "features": {
+        "categorical": [
+          "Accident_Location_A",
+          "Road_Feature_E",
+          "Road_Condition_F",
+          "Intersection_Type_G",
+          "Weather_Conditions_H",
+          "Nature_of_Accident_B1",
+          "Vehicle_Type_Involved_J_V1",
+          "Vehicle_Type_Involved_J_V2"
+        ],
+        "numeric": [
+          "hour",
+          "month",
+          "dow",
+          "chainage_km",
+          "Number_of_Vehicles"
+        ]
+      },
+      "leaderboard_train_repeated_stratified_cv": [
+        {
+          "model": "random_forest",
+          "params": {
+            "n_estimators": 300,
+            "min_samples_leaf": 8
+          },
+          "cv_macro_f1_mean": 0.46795830139805294,
+          "cv_macro_f1_std": 0.02054043638143008,
+          "cv_folds": 10
+        },
+        {
+          "model": "random_forest",
+          "params": {
+            "n_estimators": 300,
+            "min_samples_leaf": 3
+          },
+          "cv_macro_f1_mean": 0.449866462305606,
+          "cv_macro_f1_std": 0.028116073087598347,
+          "cv_folds": 10
+        },
+        {
+          "model": "lightgbm",
+          "params": {
+            "n_estimators": 150,
+            "num_leaves": 15,
+            "learning_rate": 0.05,
+            "min_child_samples": 5
+          },
+          "cv_macro_f1_mean": 0.44836050305348224,
+          "cv_macro_f1_std": 0.021654232411529376,
+          "cv_folds": 10
+        },
+        {
+          "model": "lightgbm",
+          "params": {
+            "n_estimators": 300,
+            "num_leaves": 15,
+            "learning_rate": 0.05,
+            "min_child_samples": 5
+          },
+          "cv_macro_f1_mean": 0.44336938864307535,
+          "cv_macro_f1_std": 0.022927645816612885,
+          "cv_folds": 10
+        },
+        {
+          "model": "lightgbm",
+          "params": {
+            "n_estimators": 300,
+            "num_leaves": 7,
+            "learning_rate": 0.05,
+            "min_child_samples": 5
+          },
+          "cv_macro_f1_mean": 0.44246503027942136,
+          "cv_macro_f1_std": 0.02531804021526925,
+          "cv_folds": 10
+        },
+        {
+          "model": "lightgbm",
+          "params": {
+            "n_estimators": 150,
+            "num_leaves": 7,
+            "learning_rate": 0.05,
+            "min_child_samples": 5
+          },
+          "cv_macro_f1_mean": 0.4363434017292359,
+          "cv_macro_f1_std": 0.02609199548297396,
+          "cv_folds": 10
+        }
+      ],
+      "selected": {
+        "model": "random_forest",
+        "params": {
+          "n_estimators": 300,
+          "min_samples_leaf": 8
+        }
+      },
+      "random_cv_macro_f1_on_train": 0.46795830139805294,
+      "time_holdout": {
+        "macro_f1": 0.4749192489982055,
+        "macro_f1_ci95_row_bootstrap": [
+          0.44189296324462285,
+          0.5116980287583851
+        ],
+        "majority_baseline_macro_f1": 0.21775095014531634,
+        "fatal_recall": {
+          "k": 25,
+          "n": 91,
+          "value": 0.27472527472527475,
+          "wilson95": [
+            0.19355049670786545,
+            0.3741497529716002
+          ]
+        },
+        "fatal_precision": {
+          "k": 25,
+          "n": 120,
+          "value": 0.20833333333333334
+        },
+        "confusion_matrix": [
+          [
+            25,
+            33,
+            33
+          ],
+          [
+            61,
+            226,
+            139
+          ],
+          [
+            34,
+            142,
+            311
+          ]
+        ],
+        "confusion_labels": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    "context_only": {
+      "features": {
+        "categorical": [
+          "Accident_Location_A",
+          "Road_Feature_E",
+          "Road_Condition_F",
+          "Intersection_Type_G",
+          "Weather_Conditions_H"
+        ],
+        "numeric": [
+          "hour",
+          "month",
+          "dow",
+          "chainage_km"
+        ]
+      },
+      "leaderboard_train_repeated_stratified_cv": [
+        {
+          "model": "random_forest",
+          "params": {
+            "n_estimators": 300,
+            "min_samples_leaf": 8
+          },
+          "cv_macro_f1_mean": 0.3994488440064986,
+          "cv_macro_f1_std": 0.02272739735237304,
+          "cv_folds": 10
+        },
+        {
+          "model": "random_forest",
+          "params": {
+            "n_estimators": 300,
+            "min_samples_leaf": 3
+          },
+          "cv_macro_f1_mean": 0.3977986030292763,
+          "cv_macro_f1_std": 0.02613120775878129,
+          "cv_folds": 10
+        },
+        {
+          "model": "lightgbm",
+          "params": {
+            "n_estimators": 150,
+            "num_leaves": 15,
+            "learning_rate": 0.05,
+            "min_child_samples": 5
+          },
+          "cv_macro_f1_mean": 0.3794851760983203,
+          "cv_macro_f1_std": 0.024207124716080317,
+          "cv_folds": 10
+        },
+        {
+          "model": "lightgbm",
+          "params": {
+            "n_estimators": 300,
+            "num_leaves": 15,
+            "learning_rate": 0.05,
+            "min_child_samples": 5
+          },
+          "cv_macro_f1_mean": 0.3791621432957042,
+          "cv_macro_f1_std": 0.020164268064707443,
+          "cv_folds": 10
+        },
+        {
+          "model": "lightgbm",
+          "params": {
+            "n_estimators": 300,
+            "num_leaves": 7,
+            "learning_rate": 0.05,
+            "min_child_samples": 5
+          },
+          "cv_macro_f1_mean": 0.3787079993516492,
+          "cv_macro_f1_std": 0.011672990315437256,
+          "cv_folds": 10
+        },
+        {
+          "model": "lightgbm",
+          "params": {
+            "n_estimators": 150,
+            "num_leaves": 7,
+            "learning_rate": 0.05,
+            "min_child_samples": 5
+          },
+          "cv_macro_f1_mean": 0.3777731264865575,
+          "cv_macro_f1_std": 0.020446747720792555,
+          "cv_folds": 10
+        }
+      ],
+      "selected": {
+        "model": "random_forest",
+        "params": {
+          "n_estimators": 300,
+          "min_samples_leaf": 8
+        }
+      },
+      "random_cv_macro_f1_on_train": 0.3994488440064986,
+      "time_holdout": {
+        "macro_f1": 0.3876408498011017,
+        "macro_f1_ci95_row_bootstrap": [
+          0.3573831778492278,
+          0.4179152843244486
+        ],
+        "majority_baseline_macro_f1": 0.21775095014531634,
+        "fatal_recall": {
+          "k": 7,
+          "n": 91,
+          "value": 0.07692307692307693,
+          "wilson95": [
+            0.03775902099480837,
+            0.15036096011052938
+          ]
+        },
+        "fatal_precision": {
+          "k": 7,
+          "n": 63,
+          "value": 0.1111111111111111
+        },
+        "confusion_matrix": [
+          [
+            7,
+            40,
+            44
+          ],
+          [
+            23,
+            282,
+            121
+          ],
+          [
+            33,
+            237,
+            217
+          ]
+        ],
+        "confusion_labels": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  },
+  "notes": [
+    "Report-time features (nature of accident, vehicle types, vehicle count) are only known after a crash is reported: frame this model as post-crash triage / severity screening, not crash prevention. Causes, casualty counts and accident classification are excluded as outcome/post-incident fields.",
+    "Context-only features (location, road, intersection, weather, time, chainage) test pre-crash predictability; low Fatal recall is reported plainly as a negative result.",
+    "Time hold-out = latest calendar year of each highway section. Random-CV scores on train are shown only to expose optimism.",
+    "Row-bootstrap macro-F1 and Brier intervals ignore dependence between crashes and are lower bounds on uncertainty."
+  ],
+  "fatal_risk": {
+    "fatal_train": 181,
+    "fatal_test": 91,
+    "test_fatal_prevalence": 0.09063745019920319,
+    "selected_binary_model": {
+      "model": "random_forest",
+      "params": {
+        "n_estimators": 300,
+        "min_samples_leaf": 8
+      },
+      "cv_macro_f1_mean": 0.5802711051392426
+    },
+    "brier_uncalibrated": 0.11901129978576741,
+    "brier_sigmoid_calibrated": 0.07922352759928172,
+    "brier_sigmoid_calibrated_ci95_row_bootstrap": [
+      0.06540892150925805,
+      0.09287784514244511
+    ],
+    "brier_constant_prevalence_baseline": 0.08252186158154295,
+    "brier_diff_calibrated_minus_baseline": -0.003298333982261231,
+    "brier_diff_ci95_row_bootstrap": [
+      -0.005049990445952122,
+      -0.0016554826096822862
+    ],
+    "reliability_calibrated": [
+      {
+        "mean_predicted": 0.04452990263773079,
+        "observed_rate": 0.03980099502487562,
+        "n": 201
+      },
+      {
+        "mean_predicted": 0.055759334867873774,
+        "observed_rate": 0.04477611940298507,
+        "n": 201
+      },
+      {
+        "mean_predicted": 0.06685860136294369,
+        "observed_rate": 0.06,
+        "n": 200
+      },
+      {
+        "mean_predicted": 0.08752600810468138,
+        "observed_rate": 0.11940298507462686,
+        "n": 201
+      },
+      {
+        "mean_predicted": 0.134879945670932,
+        "observed_rate": 0.1890547263681592,
+        "n": 201
+      }
+    ],
+    "alert_threshold_from_train_oof_f2": 0.08783100380281128,
+    "alert_recall": {
+      "k": 48,
+      "n": 91,
+      "value": 0.5274725274725275,
+      "wilson95": [
+        0.4258757854999975,
+        0.6268436962464092
+      ]
+    },
+    "alert_precision": {
+      "k": 48,
+      "n": 291,
+      "value": 0.16494845360824742,
+      "wilson95": [
+        0.12672606679824716,
+        0.2119018608754597
+      ]
+    },
+    "alert_lift_over_random": 1.8198708507986858,
+    "alert_rate_share_of_test": 0.2898406374501992,
+    "shap_global_mean_abs_fatal_risk": {
+      "Nature_of_Accident_B1": 0.086,
+      "Vehicle_Type_Involved_J_V1": 0.0425,
+      "chainage_km": 0.041,
+      "hour": 0.0302,
+      "month": 0.0245,
+      "dow": 0.02,
+      "Vehicle_Type_Involved_J_V2": 0.0131,
+      "Number_of_Vehicles": 0.0128,
+      "Intersection_Type_G": 0.0108,
+      "Accident_Location_A": 0.0094,
+      "Weather_Conditions_H": 0.0081,
+      "Road_Feature_E": 0.007,
+      "Road_Condition_F": 0.0056
+    },
+    "calibration_note": "Sigmoid (Platt) calibration chosen because isotonic overfits small samples. Judge both the paired Brier CI vs constant prevalence and the monotonicity of the reliability quintiles."
+  },
+  "hotspots": {
+    "NH-9 Pune-Solapur": {
+      "corridor_summary": {
+        "crashes": 1397,
+        "severe": 550,
+        "severe_definition": "Fatal (1) + Grievous injury (2)",
+        "severe_rate": 0.3937007874015748,
+        "severe_rate_wilson95": [
+          0.368405472868359,
+          0.4195791215354623
+        ],
+        "min_km": 150.0,
+        "max_km": 251.8,
+        "active_1km_bins": 102
+      },
+      "segments": [
+        {
+          "start_km": 154.95,
+          "end_km": 160.4,
+          "length_km": 5.45,
+          "crashes": 57,
+          "severe": 30,
+          "severe_rate": 0.5263157894736842,
+          "severe_rate_low95": 0.3991779445222314
+        },
+        {
+          "start_km": 161.2,
+          "end_km": 192.8,
+          "length_km": 31.6,
+          "crashes": 482,
+          "severe": 204,
+          "severe_rate": 0.42323651452282157,
+          "severe_rate_low95": 0.3799054585146256
+        },
+        {
+          "start_km": 193.35,
+          "end_km": 251.0,
+          "length_km": 57.65,
+          "crashes": 807,
+          "severe": 293,
+          "severe_rate": 0.3630731102850062,
+          "severe_rate_low95": 0.33061534002625725
+        },
+        {
+          "start_km": 150.0,
+          "end_km": 154.4,
+          "length_km": 4.4,
+          "crashes": 49,
+          "severe": 22,
+          "severe_rate": 0.4489795918367347,
+          "severe_rate_low95": 0.3185262492963633
+        }
+      ],
+      "n_segments": 4,
+      "stability": [
+        {
+          "test_year": 2015,
+          "segments": 22,
+          "later_crashes": 236,
+          "captured_share": 0.6313559322033898,
+          "random_expected_share": 0.527996070726916,
+          "covered_km": 53.75
+        },
+        {
+          "test_year": 2017,
+          "segments": 27,
+          "later_crashes": 505,
+          "captured_share": 0.9227722772277228,
+          "random_expected_share": 0.8580550098231828,
+          "covered_km": 87.35
+        },
+        {
+          "test_year": 2018,
+          "segments": 11,
+          "later_crashes": 268,
+          "captured_share": 0.9888059701492538,
+          "random_expected_share": 0.9774066797642436,
+          "covered_km": 99.5
+        }
+      ],
+      "fixed_1km_bins": {
+        "n_bins_min5_crashes": 97,
+        "top_by_count": [
+          {
+            "start_km": 179.0,
+            "end_km": 180.0,
+            "crashes": 30,
+            "severe": 13,
+            "severe_rate": 0.43333333333333335,
+            "severe_rate_low95": 0.2737723743061511,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 152.0,
+            "end_km": 153.0,
+            "crashes": 27,
+            "severe": 11,
+            "severe_rate": 0.4074074074074074,
+            "severe_rate_low95": 0.24514513372857344,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 225.0,
+            "end_km": 226.0,
+            "crashes": 26,
+            "severe": 9,
+            "severe_rate": 0.34615384615384615,
+            "severe_rate_low95": 0.19412014972852126,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 228.0,
+            "end_km": 229.0,
+            "crashes": 25,
+            "severe": 12,
+            "severe_rate": 0.48,
+            "severe_rate_low95": 0.30031003928960015,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 178.0,
+            "end_km": 179.0,
+            "crashes": 25,
+            "severe": 10,
+            "severe_rate": 0.4,
+            "severe_rate_low95": 0.23403057664190918,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 177.0,
+            "end_km": 178.0,
+            "crashes": 25,
+            "severe": 8,
+            "severe_rate": 0.32,
+            "severe_rate_low95": 0.17204987516891143,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 185.0,
+            "end_km": 186.0,
+            "crashes": 25,
+            "severe": 6,
+            "severe_rate": 0.24,
+            "severe_rate_low95": 0.11496157730326725,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 187.0,
+            "end_km": 188.0,
+            "crashes": 24,
+            "severe": 13,
+            "severe_rate": 0.5416666666666666,
+            "severe_rate_low95": 0.35074553553106635,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 189.0,
+            "end_km": 190.0,
+            "crashes": 23,
+            "severe": 12,
+            "severe_rate": 0.5217391304347826,
+            "severe_rate_low95": 0.3296242986421849,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 241.0,
+            "end_km": 242.0,
+            "crashes": 23,
+            "severe": 7,
+            "severe_rate": 0.30434782608695654,
+            "severe_rate_low95": 0.15603828020972454,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 191.0,
+            "end_km": 192.0,
+            "crashes": 23,
+            "severe": 6,
+            "severe_rate": 0.2608695652173913,
+            "severe_rate_low95": 0.1254844588924897,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 230.0,
+            "end_km": 231.0,
+            "crashes": 23,
+            "severe": 5,
+            "severe_rate": 0.21739130434782608,
+            "severe_rate_low95": 0.09663835601719065,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 188.0,
+            "end_km": 189.0,
+            "crashes": 22,
+            "severe": 9,
+            "severe_rate": 0.4090909090909091,
+            "severe_rate_low95": 0.23255559668820378,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 204.0,
+            "end_km": 205.0,
+            "crashes": 22,
+            "severe": 8,
+            "severe_rate": 0.36363636363636365,
+            "severe_rate_low95": 0.19732972772607899,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 242.0,
+            "end_km": 243.0,
+            "crashes": 22,
+            "severe": 4,
+            "severe_rate": 0.18181818181818182,
+            "severe_rate_low95": 0.07306766024105121,
+            "above_corridor_severe_rate": false
+          }
+        ],
+        "top_by_severe_low95_min10": [
+          {
+            "start_km": 157.0,
+            "end_km": 158.0,
+            "crashes": 14,
+            "severe": 10,
+            "severe_rate": 0.7142857142857143,
+            "severe_rate_low95": 0.4535045882751561,
+            "above_corridor_severe_rate": true
+          },
+          {
+            "start_km": 197.0,
+            "end_km": 198.0,
+            "crashes": 16,
+            "severe": 11,
+            "severe_rate": 0.6875,
+            "severe_rate_low95": 0.4440393186673406,
+            "above_corridor_severe_rate": true
+          },
+          {
+            "start_km": 237.0,
+            "end_km": 238.0,
+            "crashes": 20,
+            "severe": 13,
+            "severe_rate": 0.65,
+            "severe_rate_low95": 0.43285051021946463,
+            "above_corridor_severe_rate": true
+          },
+          {
+            "start_km": 183.0,
+            "end_km": 184.0,
+            "crashes": 14,
+            "severe": 9,
+            "severe_rate": 0.6428571428571429,
+            "severe_rate_low95": 0.3876400468214042,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 173.0,
+            "end_km": 174.0,
+            "crashes": 19,
+            "severe": 11,
+            "severe_rate": 0.5789473684210527,
+            "severe_rate_low95": 0.36275551465160105,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 186.0,
+            "end_km": 187.0,
+            "crashes": 15,
+            "severe": 9,
+            "severe_rate": 0.6,
+            "severe_rate_low95": 0.357464427565077,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 151.0,
+            "end_km": 152.0,
+            "crashes": 11,
+            "severe": 7,
+            "severe_rate": 0.6363636363636364,
+            "severe_rate_low95": 0.35379677689163724,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 187.0,
+            "end_km": 188.0,
+            "crashes": 24,
+            "severe": 13,
+            "severe_rate": 0.5416666666666666,
+            "severe_rate_low95": 0.35074553553106635,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 231.0,
+            "end_km": 232.0,
+            "crashes": 20,
+            "severe": 11,
+            "severe_rate": 0.55,
+            "severe_rate_low95": 0.3420820083075997,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 189.0,
+            "end_km": 190.0,
+            "crashes": 23,
+            "severe": 12,
+            "severe_rate": 0.5217391304347826,
+            "severe_rate_low95": 0.3296242986421849,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 239.0,
+            "end_km": 240.0,
+            "crashes": 21,
+            "severe": 11,
+            "severe_rate": 0.5238095238095238,
+            "severe_rate_low95": 0.32369217900266756,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 211.0,
+            "end_km": 212.0,
+            "crashes": 17,
+            "severe": 9,
+            "severe_rate": 0.5294117647058824,
+            "severe_rate_low95": 0.30962897311549487,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 235.0,
+            "end_km": 236.0,
+            "crashes": 15,
+            "severe": 8,
+            "severe_rate": 0.5333333333333333,
+            "severe_rate_low95": 0.3011663015105079,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 228.0,
+            "end_km": 229.0,
+            "crashes": 25,
+            "severe": 12,
+            "severe_rate": 0.48,
+            "severe_rate_low95": 0.30031003928960015,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 221.0,
+            "end_km": 222.0,
+            "crashes": 20,
+            "severe": 10,
+            "severe_rate": 0.5,
+            "severe_rate_low95": 0.2992949144298199,
+            "above_corridor_severe_rate": false
+          }
+        ],
+        "severity_permutation_test": {
+          "min_crashes": 10,
+          "bins_tested": 74,
+          "corridor_severe_rate": 0.3937007874015748,
+          "observed_passing_wilson95": 3,
+          "n_permutations": 1000,
+          "shuffled_mean_passing": 1.813,
+          "shuffled_p95_passing": 4.0,
+          "permutation_p_value": 0.2857142857142857,
+          "bh_fdr_passing_q05": 0,
+          "bh_fdr_min_q": 0.4493020052967049,
+          "confirmed_severe_hotspots": false
+        },
+        "stability_top10": [
+          {
+            "test_year": 2015,
+            "top_bins": 10,
+            "active_corridor_bins": 102,
+            "later_crashes": 236,
+            "captured_share": 0.1228813559322034,
+            "random_expected_share": 0.09803921568627451,
+            "lift_over_random": 1.2533898305084747,
+            "ranking_criterion": "prior_year_crash_count",
+            "captured_metric": "next_year_all_crashes_share"
+          },
+          {
+            "test_year": 2017,
+            "top_bins": 10,
+            "active_corridor_bins": 102,
+            "later_crashes": 505,
+            "captured_share": 0.13861386138613863,
+            "random_expected_share": 0.09803921568627451,
+            "lift_over_random": 1.413861386138614,
+            "ranking_criterion": "prior_year_crash_count",
+            "captured_metric": "next_year_all_crashes_share"
+          },
+          {
+            "test_year": 2018,
+            "top_bins": 10,
+            "active_corridor_bins": 102,
+            "later_crashes": 268,
+            "captured_share": 0.16791044776119404,
+            "random_expected_share": 0.09803921568627451,
+            "lift_over_random": 1.7126865671641793,
+            "ranking_criterion": "prior_year_crash_count",
+            "captured_metric": "next_year_all_crashes_share"
+          }
+        ]
+      }
+    },
+    "NH-2 Barwa-Adda-Panagarh": {
+      "corridor_summary": {
+        "crashes": 1852,
+        "severe": 937,
+        "severe_definition": "Fatal (1) + Grievous injury (2)",
+        "severe_rate": 0.505939524838013,
+        "severe_rate_wilson95": [
+          0.4831801820947813,
+          0.5286742778979249
+        ],
+        "min_km": 398.24,
+        "max_km": 521.125,
+        "active_1km_bins": 124
+      },
+      "segments": [
+        {
+          "start_km": 470.85,
+          "end_km": 515.4,
+          "length_km": 44.55,
+          "crashes": 1048,
+          "severe": 562,
+          "severe_rate": 0.5362595419847328,
+          "severe_rate_low95": 0.50598941288566
+        },
+        {
+          "start_km": 417.08,
+          "end_km": 441.7,
+          "length_km": 24.62,
+          "crashes": 343,
+          "severe": 185,
+          "severe_rate": 0.5393586005830904,
+          "severe_rate_low95": 0.4864629713951002
+        },
+        {
+          "start_km": 461.7,
+          "end_km": 470.32,
+          "length_km": 8.62,
+          "crashes": 110,
+          "severe": 53,
+          "severe_rate": 0.4818181818181818,
+          "severe_rate_low95": 0.390641183226373
+        },
+        {
+          "start_km": 405.0,
+          "end_km": 406.6,
+          "length_km": 1.6,
+          "crashes": 16,
+          "severe": 10,
+          "severe_rate": 0.625,
+          "severe_rate_low95": 0.3864064709793481
+        },
+        {
+          "start_km": 518.2,
+          "end_km": 519.1,
+          "length_km": 0.9,
+          "crashes": 5,
+          "severe": 4,
+          "severe_rate": 0.8,
+          "severe_rate_low95": 0.3755282641185388
+        },
+        {
+          "start_km": 414.94,
+          "end_km": 416.52,
+          "length_km": 1.58,
+          "crashes": 22,
+          "severe": 12,
+          "severe_rate": 0.5454545454545454,
+          "severe_rate_low95": 0.34659473289041554
+        },
+        {
+          "start_km": 401.78,
+          "end_km": 402.3,
+          "length_km": 0.52,
+          "crashes": 6,
+          "severe": 4,
+          "severe_rate": 0.6666666666666666,
+          "severe_rate_low95": 0.29998832134152864
+        },
+        {
+          "start_km": 446.88,
+          "end_km": 459.32,
+          "length_km": 12.44,
+          "crashes": 154,
+          "severe": 55,
+          "severe_rate": 0.35714285714285715,
+          "severe_rate_low95": 0.28578681752028157
+        },
+        {
+          "start_km": 519.85,
+          "end_km": 521.125,
+          "length_km": 1.27,
+          "crashes": 17,
+          "severe": 8,
+          "severe_rate": 0.47058823529411764,
+          "severe_rate_low95": 0.26164801196088106
+        },
+        {
+          "start_km": 407.34,
+          "end_km": 414.4,
+          "length_km": 7.06,
+          "crashes": 74,
+          "severe": 24,
+          "severe_rate": 0.32432432432432434,
+          "severe_rate_low95": 0.22863921647459506
+        },
+        {
+          "start_km": 460.62,
+          "end_km": 461.16,
+          "length_km": 0.54,
+          "crashes": 7,
+          "severe": 3,
+          "severe_rate": 0.42857142857142855,
+          "severe_rate_low95": 0.15821692226262685
+        },
+        {
+          "start_km": 402.92,
+          "end_km": 404.22,
+          "length_km": 1.3,
+          "crashes": 16,
+          "severe": 5,
+          "severe_rate": 0.3125,
+          "severe_rate_low95": 0.14164435051961052
+        },
+        {
+          "start_km": 442.3,
+          "end_km": 443.9,
+          "length_km": 1.6,
+          "crashes": 11,
+          "severe": 3,
+          "severe_rate": 0.2727272727272727,
+          "severe_rate_low95": 0.09745880573921467
+        }
+      ],
+      "n_segments": 13,
+      "stability": [
+        {
+          "test_year": 2017,
+          "segments": 21,
+          "later_crashes": 736,
+          "captured_share": 0.8926630434782609,
+          "random_expected_share": 0.8003417829678167,
+          "covered_km": 98.35
+        }
+      ],
+      "fixed_1km_bins": {
+        "n_bins_min5_crashes": 107,
+        "top_by_count": [
+          {
+            "start_km": 496.0,
+            "end_km": 497.0,
+            "crashes": 63,
+            "severe": 25,
+            "severe_rate": 0.3968253968253968,
+            "severe_rate_low95": 0.28531728147309304,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 495.0,
+            "end_km": 496.0,
+            "crashes": 55,
+            "severe": 33,
+            "severe_rate": 0.6,
+            "severe_rate_low95": 0.4681256091064502,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 494.0,
+            "end_km": 495.0,
+            "crashes": 55,
+            "severe": 32,
+            "severe_rate": 0.5818181818181818,
+            "severe_rate_low95": 0.4503286833116465,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 499.0,
+            "end_km": 500.0,
+            "crashes": 52,
+            "severe": 27,
+            "severe_rate": 0.5192307692307693,
+            "severe_rate_low95": 0.3868545397052721,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 497.0,
+            "end_km": 498.0,
+            "crashes": 51,
+            "severe": 26,
+            "severe_rate": 0.5098039215686274,
+            "severe_rate_low95": 0.37680695448409596,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 492.0,
+            "end_km": 493.0,
+            "crashes": 49,
+            "severe": 36,
+            "severe_rate": 0.7346938775510204,
+            "severe_rate_low95": 0.5973744384734165,
+            "above_corridor_severe_rate": true
+          },
+          {
+            "start_km": 501.0,
+            "end_km": 502.0,
+            "crashes": 47,
+            "severe": 22,
+            "severe_rate": 0.46808510638297873,
+            "severe_rate_low95": 0.33331462168462633,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 493.0,
+            "end_km": 494.0,
+            "crashes": 43,
+            "severe": 26,
+            "severe_rate": 0.6046511627906976,
+            "severe_rate_low95": 0.4557879659331908,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 498.0,
+            "end_km": 499.0,
+            "crashes": 39,
+            "severe": 20,
+            "severe_rate": 0.5128205128205128,
+            "severe_rate_low95": 0.3619910864569657,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 491.0,
+            "end_km": 492.0,
+            "crashes": 38,
+            "severe": 25,
+            "severe_rate": 0.6578947368421053,
+            "severe_rate_low95": 0.49891811629074545,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 506.0,
+            "end_km": 507.0,
+            "crashes": 32,
+            "severe": 17,
+            "severe_rate": 0.53125,
+            "severe_rate_low95": 0.3644923793257382,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 507.0,
+            "end_km": 508.0,
+            "crashes": 30,
+            "severe": 13,
+            "severe_rate": 0.43333333333333335,
+            "severe_rate_low95": 0.2737723743061511,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 488.0,
+            "end_km": 489.0,
+            "crashes": 27,
+            "severe": 17,
+            "severe_rate": 0.6296296296296297,
+            "severe_rate_low95": 0.442289046234463,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 500.0,
+            "end_km": 501.0,
+            "crashes": 27,
+            "severe": 15,
+            "severe_rate": 0.5555555555555556,
+            "severe_rate_low95": 0.37312719479576884,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 487.0,
+            "end_km": 488.0,
+            "crashes": 26,
+            "severe": 16,
+            "severe_rate": 0.6153846153846154,
+            "severe_rate_low95": 0.42534520039420076,
+            "above_corridor_severe_rate": false
+          }
+        ],
+        "top_by_severe_low95_min10": [
+          {
+            "start_km": 426.0,
+            "end_km": 427.0,
+            "crashes": 14,
+            "severe": 12,
+            "severe_rate": 0.8571428571428571,
+            "severe_rate_low95": 0.600580922361363,
+            "above_corridor_severe_rate": true
+          },
+          {
+            "start_km": 492.0,
+            "end_km": 493.0,
+            "crashes": 49,
+            "severe": 36,
+            "severe_rate": 0.7346938775510204,
+            "severe_rate_low95": 0.5973744384734165,
+            "above_corridor_severe_rate": true
+          },
+          {
+            "start_km": 430.0,
+            "end_km": 431.0,
+            "crashes": 18,
+            "severe": 14,
+            "severe_rate": 0.7777777777777778,
+            "severe_rate_low95": 0.5478497354769452,
+            "above_corridor_severe_rate": true
+          },
+          {
+            "start_km": 429.0,
+            "end_km": 430.0,
+            "crashes": 11,
+            "severe": 9,
+            "severe_rate": 0.8181818181818182,
+            "severe_rate_low95": 0.5230138624217553,
+            "above_corridor_severe_rate": true
+          },
+          {
+            "start_km": 491.0,
+            "end_km": 492.0,
+            "crashes": 38,
+            "severe": 25,
+            "severe_rate": 0.6578947368421053,
+            "severe_rate_low95": 0.49891811629074545,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 483.0,
+            "end_km": 484.0,
+            "crashes": 13,
+            "severe": 10,
+            "severe_rate": 0.7692307692307693,
+            "severe_rate_low95": 0.49743126004873084,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 469.0,
+            "end_km": 470.0,
+            "crashes": 10,
+            "severe": 8,
+            "severe_rate": 0.8,
+            "severe_rate_low95": 0.49015684672072335,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 431.0,
+            "end_km": 432.0,
+            "crashes": 20,
+            "severe": 14,
+            "severe_rate": 0.7,
+            "severe_rate_low95": 0.4810232237710206,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 485.0,
+            "end_km": 486.0,
+            "crashes": 15,
+            "severe": 11,
+            "severe_rate": 0.7333333333333333,
+            "severe_rate_low95": 0.4804911034231324,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 427.0,
+            "end_km": 428.0,
+            "crashes": 17,
+            "severe": 12,
+            "severe_rate": 0.7058823529411765,
+            "severe_rate_low95": 0.468664666737861,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 434.0,
+            "end_km": 435.0,
+            "crashes": 17,
+            "severe": 12,
+            "severe_rate": 0.7058823529411765,
+            "severe_rate_low95": 0.468664666737861,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 495.0,
+            "end_km": 496.0,
+            "crashes": 55,
+            "severe": 33,
+            "severe_rate": 0.6,
+            "severe_rate_low95": 0.4681256091064502,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 493.0,
+            "end_km": 494.0,
+            "crashes": 43,
+            "severe": 26,
+            "severe_rate": 0.6046511627906976,
+            "severe_rate_low95": 0.4557879659331908,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 494.0,
+            "end_km": 495.0,
+            "crashes": 55,
+            "severe": 32,
+            "severe_rate": 0.5818181818181818,
+            "severe_rate_low95": 0.4503286833116465,
+            "above_corridor_severe_rate": false
+          },
+          {
+            "start_km": 488.0,
+            "end_km": 489.0,
+            "crashes": 27,
+            "severe": 17,
+            "severe_rate": 0.6296296296296297,
+            "severe_rate_low95": 0.442289046234463,
+            "above_corridor_severe_rate": false
+          }
+        ],
+        "severity_permutation_test": {
+          "min_crashes": 10,
+          "bins_tested": 78,
+          "corridor_severe_rate": 0.505939524838013,
+          "observed_passing_wilson95": 4,
+          "n_permutations": 1000,
+          "shuffled_mean_passing": 1.773,
+          "shuffled_p95_passing": 4.0,
+          "permutation_p_value": 0.0969030969030969,
+          "bh_fdr_passing_q05": 0,
+          "bh_fdr_min_q": 0.07246562085187672,
+          "confirmed_severe_hotspots": false
+        },
+        "stability_top10": [
+          {
+            "test_year": 2017,
+            "top_bins": 10,
+            "active_corridor_bins": 124,
+            "later_crashes": 736,
+            "captured_share": 0.2269021739130435,
+            "random_expected_share": 0.08064516129032258,
+            "lift_over_random": 2.8135869565217395,
+            "ranking_criterion": "prior_year_crash_count",
+            "captured_metric": "next_year_all_crashes_share"
+          }
+        ]
+      }
+    }
+  },
+  "coordinates_present_columns": [],
+  "runtime_seconds": 170.4
+}
