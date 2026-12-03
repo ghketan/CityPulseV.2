@@ -41,13 +41,16 @@ Limits: targets are whole-minute Google estimates; one city; macro-F1 intervals 
 ## REQ-004 Explainability and calibration
 - **Traffic**: global and per-prediction SHAP (`backend/citypulse/explain.py`) on the served `lightgbm_l1_cat` model; `dur_lag_0` (`5.36 min`), `dur_same_hour_last_week` (`2.13 min`), and `dur_same_hour_yesterday` (`1.57 min`) lead global importance.
 - **Crash Fatal-risk calibration, screening rule & SHAP (real data, binary Fatal vs rest; post-crash triage framing; `n_train = 2,244` with `181` Fatal after excluding 4 unknown-section rows from split; `n_test = 1,004` with `91` Fatal = 9.1% prevalence)**:
-  - **Selected binary model (repeated stratified CV on `train`)**: **`voting_ensemble`** (`VotingClassifier` soft-voting **Random Forest + native-categorical HistGBM + LightGBM**, train CV macro-F1 `0.591` vs `hist_gbm` `0.584` and `random_forest` `0.580`).
-  - **Brier score**: uncalibrated `0.1218` → sigmoid-calibrated **`0.0793`** (95% row-bootstrap CI `0.0654` to `0.0930`) vs constant-prevalence baseline `0.0825`. Paired difference (calibrated − baseline) is **`-0.0032`** (95% row-bootstrap CI **`-0.0050` to `-0.0017`**).
-  - **Fatal screening alert rule** (calibrated F2 threshold `0.0770`, tuned on calibrated out-of-fold train predictions):
-    - Recall: **59/91 = `64.8%`** (Wilson 95% CI **`54.6%–73.9%`**).
-    - Precision: **59/351 = `16.8%`** (Wilson 95% CI **`13.3%–21.1%`**), flagging **`35.0%`** of test crashes (**`1.85×` lift** over the 9.1% random baseline).
+  - **Selected binary model (repeated stratified CV on `train`)**: **`voting_ensemble`** (`VotingClassifier` soft-voting **Random Forest + native-categorical HistGBM + LightGBM**, train CV macro-F1 `0.591`, calibrated with shuffled `StratifiedKFold(n_splits=3, shuffle=True, random_state=42)` so both NH-9 and NH-2 corridors appear in every calibration fold).
+  - **Brier score**: uncalibrated `0.1218` → sigmoid-calibrated **`0.0776`** (95% row-bootstrap CI `0.0644` to `0.0908`) vs constant-prevalence baseline `0.0825`. Paired difference (calibrated − baseline) is **`-0.0049`** (95% row-bootstrap CI **`-0.0081` to `-0.0021`**).
+  - **Fatal screening alert rule** (calibrated F2 threshold `0.0748`, tuned on calibrated out-of-fold train predictions):
+    - Recall: **61/91 = `67.0%`** (Wilson 95% CI **`56.9%–75.8%`**).
+    - Precision: **61/397 = `15.4%`** (Wilson 95% CI **`12.2%–19.2%`**), flagging **`39.5%`** of test crashes (**`1.70×` lift** over the 9.1% random baseline).
     - Interpretation: useful only as a **post-crash triage screening aid** to prioritize emergency response, not as a standalone predictor of fatality.
-  - **Global & local SHAP (probability-space TreeSHAP on the served calibrated `voting_ensemble`)**: `Nature_of_Accident_B1` (`0.0634`), `chainage_km` (`0.0249`), `Vehicle_Type_Involved_J_V1` (`0.0226`), `month` (`0.0213`), `Road_Condition_F` (`0.0173`).
+  - **Global & local SHAP (probability-space TreeSHAP on the served calibrated `voting_ensemble`, modern `TreeExplainer(clf)(X).values` API with 0 warnings)**: `Nature_of_Accident_B1` (`0.0586`, 3/3 folds rank 1), `chainage_km` (`0.0210`, 3/3 folds rank 2), `Vehicle_Type_Involved_J_V1` (`0.0173`), `Road_Condition_F` (`0.0171`, 3/3 folds top-5), `Weather_Conditions_H` (`0.0166`), `month` (`0.0143`).
+- **Traffic partial-lag & weather ablations (`traffic_results.json`)**:
+  - Validation-fold partial-lag MAE & 90% intervals: `2h` = `2.119 min` (`-3.44` to `+6.33`), `6h` = `2.063 min` (`-3.08` to `+6.25`), `12h` = `1.893 min` (`-3.40` to `+5.19`), `24h` = `1.738 min` (`-3.36` to `+4.71`), `168h` = `1.583 min` (`-3.26` to `+4.37`).
+  - Weather ablation (4-fold dev rolling-origin CV): origin-hour `temp`, `humidity`, `aqi`, `is_rain` are present in only `21.9%` of `dev` rows (`95.0%` of `test`) and yield `1.4792 min` CV MAE vs `1.4732 min` without weather (`Δ = +0.0061 min`); excluded from served model.
 
 ## REQ-005 Region selector
 Traffic route selector (13 Bangalore routes) and highway-section selector (NH-9 Pune-Solapur, NH-2 Barwa-Adda-Panagarh): both implemented and render-tested on real artifacts.

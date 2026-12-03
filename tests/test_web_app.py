@@ -152,6 +152,7 @@ def test_live_api_summary_and_traffic_endpoints() -> None:
     assert st == 200
     assert replay["status"] in {"Smooth", "Slowing", "Heavy"}
     assert len(replay["history"]) >= 1
+    assert isinstance(replay["recent_durations_168h"], list) and len(replay["recent_durations_168h"]) >= 2
     assert len(replay["why_sentences"]) >= 1
     assert len(replay["drivers"]) >= 1
 
@@ -159,7 +160,7 @@ def test_live_api_summary_and_traffic_endpoints() -> None:
     assert st == 200
     assert len(prof["cells"]) == 168
 
-    # Custom forecast: valid & invalid
+    # Custom forecast: valid (omitted distance_km defaults to route median), partial-lag warning, & invalid
     st, fc = _post_json(
         app,
         "/api/v1/traffic/forecast",
@@ -167,11 +168,12 @@ def test_live_api_summary_and_traffic_endpoints() -> None:
             "route_code": first["route_code"],
             "durations_text": "20, 22, 24, 25, 26",
             "last_hour": "2026-11-18 17:00",
-            "distance_km": first["median_distance_km"],
         },
     )
     assert st == 200
     assert fc["predicted_minutes"] > 0
+    assert fc["has_full_lags"] is False
+    assert fc["partial_lag_warning"] is not None
 
     st_bad, bad_payload = _post_json(
         app,
@@ -208,7 +210,16 @@ def test_live_api_crash_metadata_presets_and_hotspots() -> None:
         assert st_s == 200
         assert abs(out["probabilities"]["Fatal"] + out["probabilities"]["Non-Fatal"] - 1.0) < 1e-6
         assert out["band"]["level"] in {"Low", "Elevated", "High"}
+        assert out["band"]["display_label"] in {"Low", "Priority screen", "Elevated", "High risk"}
+        assert isinstance(out["severity_class_note"], str)
         assert len(out["factor_items"]) >= 1
+
+    # Mismatched section must be rejected with 400
+    bad_sec = dict(meta["presets"][0]["values"])
+    bad_sec["section"] = "NH-9 Pune-Solapur"  # preset 0 is on NH-2 (km 465)
+    st_sec, sec_err = _post_json(app, "/api/v1/crash/score", bad_sec)
+    assert st_sec == 400
+    assert "does not match" in sec_err["error"]
 
     # Hotspots for both corridors (bins with >= 5 crashes) + invalid tag
     for tag, min_bins in (("nh9", 80), ("nh2", 100)):
@@ -216,6 +227,7 @@ def test_live_api_crash_metadata_presets_and_hotspots() -> None:
         assert st_h == 200
         assert len(hs["bins"]) >= min_bins
         assert hs["corridor_summary"]["crashes"] > 1000
+        assert "coordinates_present_columns" in hs
 
     st_404, _ = _get_json(app, "/api/v1/hotspots/nh99")
     assert st_404 == 404

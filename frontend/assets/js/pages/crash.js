@@ -35,6 +35,14 @@ export async function renderCrashTriage(container) {
   const fields = meta.fields || {};
   const threshold = Number(meta.threshold || 0.077);
   const threshPct = (threshold * 100).toFixed(1);
+  // Compute exact SVG tick coordinates on the 180-deg semi-circle (center 140,118; r=92; 0..40% scale)
+  const threshAngle = Math.min(Math.PI, Math.max(0, (threshold / 0.40) * Math.PI));
+  const tickInnerX = (140 - 82 * Math.cos(threshAngle)).toFixed(1);
+  const tickInnerY = (118 - 82 * Math.sin(threshAngle)).toFixed(1);
+  const tickOuterX = (140 - 103 * Math.cos(threshAngle)).toFixed(1);
+  const tickOuterY = (118 - 103 * Math.sin(threshAngle)).toFixed(1);
+  const tickLabelX = (140 - 110 * Math.cos(threshAngle)).toFixed(1);
+  const tickLabelY = (118 - 110 * Math.sin(threshAngle)).toFixed(1);
 
   const params = getQueryParams();
   let activePreset = presets.find((p) => p.slug === params.get('preset')) || presets[0];
@@ -50,6 +58,22 @@ export async function renderCrashTriage(container) {
       formState.chainage_km = qKm;
     }
   }
+  // Hydrate individual field query params for full scenario deep-linking
+  const numBounds = { hour: [0, 23], month: [1, 12], dow: [0, 6], Number_of_Vehicles: [1, 30] };
+  Object.entries(numBounds).forEach(([k, [lo, hi]]) => {
+    if (params.has(k)) {
+      const v = parseInt(params.get(k), 10);
+      if (!Number.isNaN(v) && v >= lo && v <= hi) formState[k] = v;
+    }
+  });
+  Object.keys(fields).forEach((col) => {
+    if (params.has(col)) {
+      const val = params.get(col);
+      if ((fields[col]?.options || []).some((o) => String(o.code) === String(val))) {
+        formState[col] = val;
+      }
+    }
+  });
 
   let lastScore = null;
   let prevBand = null;
@@ -110,9 +134,9 @@ export async function renderCrashTriage(container) {
 
             <!-- Milestone Slider + Numeric Input -->
             <div class="flex flex-col gap-gutter-xs">
-              <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
                 <label for="km-slider" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Highway milestone (km)</label>
-                <span id="km-bounds-label" class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">${currentCorridor.min_km} – ${currentCorridor.max_km} km</span>
+                <span id="km-bounds-label" class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Buffered input range: ${currentCorridor.min_km} – ${currentCorridor.max_km} km</span>
               </div>
               <div class="flex items-center gap-gutter-md">
                 <input id="km-slider" type="range" min="${currentCorridor.min_km}" max="${currentCorridor.max_km}" step="1" value="${formState.chainage_km}" class="flex-1 accent-light-primary dark:accent-dark-primary">
@@ -170,6 +194,7 @@ export async function renderCrashTriage(container) {
                 </div>
               `).join('')}
             </div>
+            <div id="undoc-code-warning" role="status" class="hidden rounded-md bg-status-mid-soft text-on-status-mid-soft px-gutter-md py-gutter-xs font-body text-body-sm"></div>
           </section>
 
           <!-- Group C: Crash & Vehicles -->
@@ -241,9 +266,11 @@ export async function renderCrashTriage(container) {
                 <path d="M 48 118 A 92 92 0 0 1 232 118" fill="none" class="stroke-light-surface-container dark:stroke-dark-surface-container" stroke-width="14" stroke-linecap="round"></path>
                 <!-- Continuous blended 3-zone gradient arc -->
                 <path id="arc-blended" d="M 48 118 A 92 92 0 0 1 232 118" fill="none" stroke="url(#risk-gauge-gradient)" stroke-width="14" stroke-linecap="round"></path>
-                <!-- Threshold tick at F2 alert cut-off -->
-                <line x1="71.8" y1="70.7" x2="54.5" y2="58.7" class="stroke-light-on-surface dark:stroke-dark-on-surface" stroke-width="2" stroke-linecap="round"></line>
-                <text x="48" y="53" text-anchor="end" class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-label" font-size="10" font-weight="500">${threshPct}% alert</text>
+                <!-- Threshold tick at F2 alert cut-off (dynamically positioned from meta.threshold) -->
+                <line x1="${tickInnerX}" y1="${tickInnerY}" x2="${tickOuterX}" y2="${tickOuterY}" class="stroke-light-on-surface dark:stroke-dark-on-surface" stroke-width="2" stroke-linecap="round">
+                  <title>Priority alert cut-off: ${threshPct}% (tuned on training crashes for F2 recall)</title>
+                </line>
+                <text x="${tickLabelX}" y="${tickLabelY}" text-anchor="end" class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-label" font-size="10" font-weight="500">${threshPct}% alert</text>
                 <!-- Scale anchors -->
                 <text x="48" y="138" text-anchor="middle" class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" font-size="10">0%</text>
                 <text x="232" y="138" text-anchor="middle" class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono" font-size="10">40%+</text>
@@ -261,6 +288,7 @@ export async function renderCrashTriage(container) {
             </div>
 
             <p id="frequency-sentence" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface text-center text-pretty">—</p>
+            <p id="threshold-note" class="hidden rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-xs font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-center text-pretty"></p>
 
             <div id="triage-action-box" class="rounded-md bg-status-low-soft text-on-status-low-soft p-gutter-md flex items-start gap-gutter-sm">
               <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">emergency</span>
@@ -284,10 +312,16 @@ export async function renderCrashTriage(container) {
             </div>
 
             <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
-              <button id="export-assessment-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors duration-micro ease-micro">
-                <span class="material-symbols-outlined text-body-md" aria-hidden="true">download</span>
-                <span>Export assessment</span>
-              </button>
+              <div class="flex flex-wrap items-center gap-gutter-xs">
+                <button id="export-assessment-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors duration-micro ease-micro">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">download</span>
+                  <span>Export JSON</span>
+                </button>
+                <button id="export-assessment-csv-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors duration-micro ease-micro">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">table_view</span>
+                  <span>CSV</span>
+                </button>
+              </div>
               <button id="copy-scenario-btn" type="button" aria-label="Copy shareable scenario link" title="Copy shareable scenario link" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-primary-container">
                 <span id="copy-scenario-icon" class="material-symbols-outlined text-title-md">link</span>
               </button>
@@ -313,7 +347,10 @@ export async function renderCrashTriage(container) {
             </div>
 
             <div class="flex flex-col gap-gutter-xs">
-              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">3-class severity distribution (Random Forest)</span>
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">3-class relative scores (Random Forest · uncalibrated, class-balanced)</span>
+              <p id="exp-3class-note" class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Uncalibrated class-reweighted scores for comparing Grievous vs. Minor/none; always use the calibrated binary Fatal probability above for actual fatality risk.
+              </p>
               <div class="grid grid-cols-3 gap-gutter-xs font-mono text-mono-sm tabular-nums">
                 <div class="rounded bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-xs text-center">
                   <span class="block text-light-on-surface-variant dark:text-dark-on-surface-variant">Fatal</span>
@@ -333,6 +370,11 @@ export async function renderCrashTriage(container) {
             <div class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
               <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Probability-space local TreeSHAP</span>
               <div id="crash-shap-bars" class="flex flex-col gap-gutter-xs"></div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Global importance &amp; CV-fold rank stability</span>
+              <div id="crash-fold-stability" class="overflow-x-auto"></div>
             </div>
           </section>
         </aside>
@@ -359,7 +401,7 @@ export async function renderCrashTriage(container) {
     kmNumber.min = currentCorridor.min_km;
     kmNumber.max = currentCorridor.max_km;
     kmNumber.value = kmVal;
-    kmBoundsLabel.textContent = `${currentCorridor.min_km} – ${currentCorridor.max_km} km`;
+    kmBoundsLabel.textContent = `Buffered input range: ${currentCorridor.min_km} – ${currentCorridor.max_km} km`;
 
     container.querySelectorAll('.corridor-btn').forEach((btn) => {
       const act = btn.getAttribute('data-corridor') === currentCorridor.tag;
@@ -402,6 +444,38 @@ export async function renderCrashTriage(container) {
     scoreNow();
   }
 
+  function updateUndocumentedWarning() {
+    const warnEl = container.querySelector('#undoc-code-warning');
+    if (!warnEl) return;
+    const picked = [];
+    container.querySelectorAll('select[data-field]').forEach((sel) => {
+      const col = sel.getAttribute('data-field');
+      const opt = (fields[col]?.options || []).find((o) => String(o.code) === String(sel.value));
+      if (opt && opt.documented === false) {
+        picked.push(`${fields[col]?.label || col}: ${opt.label}`);
+      }
+    });
+    if (picked.length) {
+      warnEl.textContent = `Undocumented raw dataset code(s) selected (${picked.join('; ')}). Labels are never guessed.`;
+      warnEl.classList.remove('hidden');
+    } else {
+      warnEl.textContent = '';
+      warnEl.classList.add('hidden');
+    }
+  }
+
+  function buildScenarioUrl() {
+    const inp = collectInputs();
+    const q = new URLSearchParams();
+    q.set('corridor', currentCorridor.tag);
+    q.set('km', String(Math.round(inp.chainage_km)));
+    ['hour', 'dow', 'month', 'Number_of_Vehicles', ...Object.keys(fields)].forEach((k) => {
+      if (inp[k] !== undefined && inp[k] !== null) q.set(k, String(inp[k]));
+    });
+    if (AppState.expert) q.set('mode', 'expert');
+    return `${window.location.origin}/crash-triage?${q.toString()}`;
+  }
+
   function collectInputs() {
     const payload = {
       chainage_km: parseFloat(kmNumber.value),
@@ -417,6 +491,7 @@ export async function renderCrashTriage(container) {
   }
 
   async function scoreNow(announce = false) {
+    updateUndocumentedWarning();
     const riskCard = container.querySelector('#risk-card');
     riskCard.style.opacity = '0.7';
     const inputs = collectInputs();
@@ -458,12 +533,25 @@ export async function renderCrashTriage(container) {
         icon.textContent = 'check_circle';
       }
       prevBand = band.level;
-      lbl.textContent = band.level;
+      lbl.textContent = band.display_label || band.level;
       actionText.textContent = band.triage_action;
 
-      const basePer100 = band.baseline_per_100 ?? 9;
+      const per100Txt = band.per_100_exact != null ? Number(band.per_100_exact).toFixed(1) : String(band.per_100);
+      const basePer100Txt = band.baseline_per_100_exact != null
+        ? Number(band.baseline_per_100_exact).toFixed(1)
+        : String(band.baseline_per_100 ?? 9);
       container.querySelector('#frequency-sentence').innerHTML =
-        `Of <strong class="font-semibold">100</strong> past crashes like this, about <strong class="font-semibold">${band.per_100}</strong> were fatal (highway average: <strong class="font-semibold">${basePer100}</strong> of 100).`;
+        `Of <strong class="font-semibold">100</strong> past crashes like this, about <strong class="font-semibold">${escapeHtml(per100Txt)}</strong> were fatal (highway average: <strong class="font-semibold">${escapeHtml(basePer100Txt)}</strong> of 100).`;
+      const threshNoteEl = container.querySelector('#threshold-note');
+      if (threshNoteEl) {
+        if (band.threshold_note) {
+          threshNoteEl.textContent = band.threshold_note;
+          threshNoteEl.classList.remove('hidden');
+        } else {
+          threshNoteEl.textContent = '';
+          threshNoteEl.classList.add('hidden');
+        }
+      }
 
       const kmRounded = Math.round(inputs.chainage_km);
       const corrTag = d.corridor_tag || currentCorridor.tag;
@@ -471,11 +559,17 @@ export async function renderCrashTriage(container) {
       container.querySelector('#corridor-pill-text').textContent = `${corrName} · km ${kmRounded}`;
       container.querySelector('#corridor-stretch-link').setAttribute('href', `/stretches?highway=${encodeURIComponent(corrTag)}&km=${kmRounded}`);
 
-      // Plain-English factors from backend
+      // Plain-English factors from backend (with honest fold-stability note when variable across CV folds)
       container.querySelector('#factors-list').innerHTML = (d.factor_items || []).map((f) => {
         const isUp = f.direction === 'up';
+        const unstableTag = f.is_stable === false && f.top_k_folds
+          ? `<span class="block font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5" title="Rank varied across CV calibration folds">Variable across CV folds (${escapeHtml(f.top_k_folds)} top-5)</span>`
+          : '';
         return `<li class="flex items-start justify-between gap-gutter-sm">
-          <span class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">${formatBoldMarkdown(f.text)}</span>
+          <div class="min-w-0">
+            <span class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">${formatBoldMarkdown(f.text)}</span>
+            ${unstableTag}
+          </div>
           <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm shrink-0 ${isUp ? 'bg-status-high-soft text-on-status-high-soft' : 'bg-status-low-soft text-on-status-low-soft'}">
             <span class="material-symbols-outlined text-body-sm" aria-hidden="true">${isUp ? 'north_east' : 'south_east'}</span>
             <span>${escapeHtml(f.effect)}</span>
@@ -484,8 +578,12 @@ export async function renderCrashTriage(container) {
       }).join('');
 
       // Expert outputs
-      container.querySelector('#exp-fatal-prob').textContent = prob.toFixed(4);
-      container.querySelector('#exp-nonfatal-prob').textContent = Number(d.probabilities['Non-Fatal']).toFixed(4);
+      container.querySelector('#exp-fatal-prob').textContent = `${pct}% (${prob.toFixed(4)})`;
+      container.querySelector('#exp-nonfatal-prob').textContent = `${(Number(d.probabilities['Non-Fatal']) * 100).toFixed(1)}% (${Number(d.probabilities['Non-Fatal']).toFixed(4)})`;
+      if (d.severity_class_note) {
+        const noteEl = container.querySelector('#exp-3class-note');
+        if (noteEl) noteEl.textContent = d.severity_class_note;
+      }
       const s3 = d.severity_class_probabilities || {};
       container.querySelector('#exp-cls-fatal').textContent = s3.Fatal != null ? `${(s3.Fatal * 100).toFixed(1)}%` : '—';
       container.querySelector('#exp-cls-grievous').textContent = s3.Grievous != null ? `${(s3.Grievous * 100).toFixed(1)}%` : '—';
@@ -505,6 +603,30 @@ export async function renderCrashTriage(container) {
           <span class="col-span-3 text-right font-mono text-mono-sm tabular-nums ${isUp ? 'text-on-status-high-soft dark:text-status-high-soft' : 'text-on-status-low-soft dark:text-status-low-soft'}">${isUp ? '+' : ''}${(it.shap_impact * 100).toFixed(1)}pp</span>
         </div>`;
       }).join('');
+
+      const stabBox = container.querySelector('#crash-fold-stability');
+      const stabRows = Array.isArray(d.expert?.shap_fold_stability) ? d.expert.shap_fold_stability.slice(0, 8) : [];
+      if (stabBox) {
+        stabBox.innerHTML = stabRows.length
+          ? `<table class="w-full text-left border-collapse font-mono text-mono-sm tabular-nums">
+              <thead>
+                <tr class="bg-light-surface-container-low dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant">
+                  <th class="p-1.5">Feature</th><th class="p-1.5">Mean |SHAP|</th><th class="p-1.5">Rank range</th><th class="p-1.5">Top-5 folds</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${stabRows.map((r) => `
+                  <tr class="border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+                    <td class="p-1.5 truncate max-w-[140px]" title="${escapeHtml(r.feature)}">${escapeHtml(r.feature)}</td>
+                    <td class="p-1.5">${Number(r.mean_abs_shap).toFixed(4)}</td>
+                    <td class="p-1.5">${r.min_rank}–${r.max_rank}</td>
+                    <td class="p-1.5">${escapeHtml(r.top_k_folds)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>`
+          : '<span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Fold stability unavailable.</span>';
+      }
 
       if (announce) showToast('Crash risk assessment updated');
     } catch (err) {
@@ -579,7 +701,9 @@ export async function renderCrashTriage(container) {
   container.querySelector('#score-btn').addEventListener('click', () => scoreNow(true));
 
   container.querySelector('#copy-scenario-btn').addEventListener('click', () => {
-    copyToClipboard(window.location.href, container.querySelector('#copy-scenario-icon'), 'Shareable scenario link copied');
+    const url = buildScenarioUrl();
+    window.history.replaceState({}, '', url);
+    copyToClipboard(url, container.querySelector('#copy-scenario-icon'), 'Shareable scenario link copied');
   });
 
   container.querySelector('#export-assessment-btn').addEventListener('click', () => {
@@ -589,7 +713,26 @@ export async function renderCrashTriage(container) {
       JSON.stringify(lastScore, null, 2),
       'application/json;charset=utf-8'
     );
-    showToast('Crash triage report downloaded');
+    showToast('Crash triage JSON downloaded');
+  });
+
+  container.querySelector('#export-assessment-csv-btn')?.addEventListener('click', () => {
+    if (!lastScore) return;
+    const r = lastScore.result;
+    const rows = ['field,value'];
+    rows.push(`section,"${r.section || ''}"`);
+    rows.push(`fatal_risk_probability,${Number(r.fatal_risk_probability).toFixed(6)}`);
+    rows.push(`risk_band,"${r.band?.display_label || r.band?.level || ''}"`);
+    rows.push(`alert,${Boolean(r.alert)}`);
+    rows.push(`threshold,${Number(r.threshold).toFixed(6)}`);
+    Object.entries(lastScore.inputs).forEach(([k, v]) => rows.push(`input_${k},"${String(v).replaceAll('"', '""')}"`));
+    (r.drivers || []).forEach((d, idx) => rows.push(`shap_driver_${idx + 1},"${d.feature}=${d.value_label} (${d.shap_impact >= 0 ? '+' : ''}${d.shap_impact.toFixed(4)})"`));
+    downloadTextFile(
+      `citypulse_crash_triage_${currentCorridor.tag}_km${Math.round(lastScore.inputs.chainage_km)}.csv`,
+      rows.join('\n'),
+      'text/csv;charset=utf-8'
+    );
+    showToast('Crash triage CSV downloaded');
   });
 
   await scoreNow(false);

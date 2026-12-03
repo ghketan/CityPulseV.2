@@ -291,6 +291,7 @@ async def api_traffic_replay(request: Request) -> Response:
         "delay_index": replay["delay_index"],
         "status": replay["status"],
         "history": hist_records,
+        "recent_durations_168h": replay.get("recent_durations_168h", []),
         "drivers": drivers_out,
         "why_sentences": replay["why_sentences"],
         "served_model": t_res.get("served_model") if isinstance(t_res, dict) else "lightgbm_l1_cat",
@@ -342,13 +343,22 @@ async def api_traffic_forecast(request: Request) -> Response:
     if not isinstance(payload, dict):
         return _json_error("Request body must be a JSON object.", status_code=400)
 
+    route_code_in = str(payload.get("route_code", ""))
+    route_dists = bundle.get("route_distances") or {}
+    if "distance_km" in payload and payload["distance_km"] is not None and str(payload["distance_km"]).strip() != "":
+        raw_dist = payload["distance_km"]
+    elif route_code_in in route_dists:
+        raw_dist = float(route_dists[route_code_in])
+    else:
+        raw_dist = 10.0
+
     try:
         out = service.forecast_from_text(
             bundle=bundle,
-            route_code=str(payload.get("route_code", "")),
+            route_code=route_code_in,
             durations_text=str(payload.get("durations_text", "")),
             last_hour=str(payload.get("last_hour", "2026-11-18 17:00")),
-            distance_km=float(payload.get("distance_km", 10.0)),
+            distance_km=float(raw_dist),
             top_drivers=int(payload.get("top_drivers", 5)),
         )
     except (ValueError, TypeError) as exc:
@@ -457,29 +467,38 @@ async def api_crash_score(request: Request) -> Response:
 
     fatal_meta = c_res.get("fatal_risk", {}) if isinstance(c_res, dict) else {}
     prevalence = fatal_meta.get("test_fatal_prevalence")
+    fold_stability = fatal_meta.get("shap_fold_stability", [])
     band = service.risk_band(out["fatal_risk_probability"], out["threshold"], prevalence=prevalence)
-    factors = service.explain_crash_in_words(out["drivers"], max_items=4)
+    factors = service.explain_crash_in_words(out["drivers"], max_items=4, fold_stability=fold_stability)
 
     section_name = out.get("section")
     corridor_tag = None
     if section_name and section_name in service.get_corridor_specs():
         corridor_tag = service.get_corridor_specs()[section_name]["csv_tag"]
 
+    stab_map = {str(r["feature"]): r for r in fold_stability if isinstance(r, dict) and "feature" in r}
     drivers_out = []
     for d in out["drivers"]:
         feat = str(d.get("feature", ""))
         raw_val = d.get("value")
-        val_label = (
-            codebook.format_crash_value(feat, raw_val)
-            if feat in codebook.CRASH_CODE_LABELS
-            else (f"km {float(raw_val):.1f}" if feat == "chainage_km" and raw_val is not None else str(raw_val))
-        )
+        val_label = codebook.format_crash_feature_value(feat, raw_val)
+        srow = stab_map.get(feat)
+        top_k_folds = str(srow.get("top_k_folds", "")) if srow else None
+        is_stable = None
+        if top_k_folds and "/" in top_k_folds:
+            ns, ds = top_k_folds.split("/", 1)
+            try:
+                is_stable = int(ns) == int(ds)
+            except ValueError:
+                is_stable = None
         drivers_out.append({
             "feature": feat,
             "label": codebook.crash_column_label(feat),
             "value": raw_val,
             "value_label": val_label,
             "shap_impact": float(d.get("shap_impact", 0.0)),
+            "top_k_folds": top_k_folds,
+            "is_stable": is_stable,
         })
 
     return _json_ok({
@@ -572,6 +591,7 @@ async def api_hotspots(request: Request) -> Response:
         "bins": bins_records,
         "segments": segs_records,
         "all_corridors_audit": all_testing,
+        "coordinates_present_columns": c_res.get("coordinates_present_columns", []),
     })
 
 

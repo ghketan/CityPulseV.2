@@ -47,6 +47,19 @@ def test_codebook_labels_and_undocumented_code_guard():
 def test_risk_bands_and_duration_parser():
     levels = [service.risk_band(p, 0.077, prevalence=0.091)["level"] for p in (0.0, 0.03, 0.076, 0.077, 0.11, 0.25, 1.0)]
     assert levels == ["Low", "Low", "Low", "Elevated", "Elevated", "High", "High"]
+    # Threshold-below-prevalence transparency
+    near_avg = service.risk_band(0.084, 0.077, prevalence=0.091)
+    assert near_avg["display_label"] == "Priority screen"
+    assert near_avg["threshold_note"] is not None
+    assert near_avg["per_100_exact"] == 8.4
+    above_avg = service.risk_band(0.11, 0.077, prevalence=0.091)
+    assert above_avg["display_label"] == "Elevated"
+    assert above_avg["threshold_note"] is None
+    # Human formatting for numeric crash features
+    assert codebook.format_crash_feature_value("month", 11.0) == "November"
+    assert codebook.format_crash_feature_value("dow", 5.0) == "Saturday"
+    assert codebook.format_crash_feature_value("hour", 22.0) == "22:00"
+    assert codebook.format_crash_feature_value("Number_of_Vehicles", 1.0) == "1 vehicle"
     assert predict.parse_durations_input("28, 30, 32") == [28.0, 30.0, 32.0]
     assert predict.parse_durations_input("28, 30,") == [28.0, 30.0]
     for bad in ("", "   ", "28, , 30", "28, abc"):

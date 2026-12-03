@@ -68,8 +68,24 @@ def test_forecast_returns_sensible_output_and_drivers(traffic_bundle):
     assert out["congestion_class"] in ("free-flowing", "moderate", "heavy")
     assert out["n_lags_supplied"] == 30
     assert out["has_full_lags"] is False
+    assert out["lag_tier"] == "day_24h"
+    assert isinstance(out["partial_lag_warning"], str) and "Partial-lag" in out["partial_lag_warning"]
     assert len(out["drivers"]) == 5
     assert {"feature", "value", "shap_impact", "direction"} <= set(out["drivers"][0])
+
+    # Full 168 lags should clear partial-lag warning
+    full = predict.forecast_traffic(traffic_bundle, r, [30.0] * 168, "2026-12-01 10:00", 10.0)
+    assert full["has_full_lags"] is True
+    assert full["lag_tier"] == "full_168h"
+    assert full["partial_lag_warning"] is None
+
+
+@needs_traffic_model
+def test_forecast_rejects_route_inconsistent_distance(traffic_bundle):
+    # Airport Expy is ~34.3 km; passing 3 km must fail route-consistency validation
+    if "XJG4+7J|5PX4+HQ" in traffic_bundle["routes"]:
+        with pytest.raises(ValueError, match="inconsistent with route"):
+            predict.forecast_traffic(traffic_bundle, "XJG4+7J|5PX4+HQ", [50.0, 52.0, 55.0], "2026-12-01 10:00", 3.0)
 
 
 @needs_traffic_model
@@ -103,6 +119,7 @@ def test_predict_fatal_risk_returns_normalized_probabilities_and_drivers(synthet
     assert out["probabilities"]["Fatal"] == pytest.approx(out["fatal_risk_probability"], abs=1e-6)
     assert out["severity_class_probabilities"] is not None
     assert sum(out["severity_class_probabilities"].values()) == pytest.approx(1.0, abs=1e-6)
+    assert isinstance(out["severity_class_note"], str) and "uncalibrated" in out["severity_class_note"].lower()
     assert out["section"] == "NH-9 Pune-Solapur"
     assert isinstance(out["alert"], bool)
     assert len(out["drivers"]) == 5
@@ -121,6 +138,8 @@ def test_predict_fatal_risk_returns_normalized_probabilities_and_drivers(synthet
     {"chainage_km": float("nan")},
     {"hour": True},
     {"Road_Condition_F": "UNSEEN_CATEGORY"},
+    {"section": "NH-9"},                        # ambiguous / unknown section string
+    {"section": "NH-2 Barwa-Adda-Panagarh"},    # disagrees with chainage_km=180.0 (NH-9)
 ])
 def test_predict_fatal_risk_rejects_malformed_input(synthetic_crash_bundle, override):
     inp = _valid_crash_input(synthetic_crash_bundle)

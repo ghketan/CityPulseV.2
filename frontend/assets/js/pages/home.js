@@ -42,12 +42,14 @@ export async function renderHome(container) {
   const recallCounts = fr?.alert_recall ? `${fr.alert_recall.k}/${fr.alert_recall.n}` : '—';
 
   const hs = c?.hotspots || {};
-  const nh9Bins = hs['NH-9 Pune-Solapur']?.corridor_summary?.active_1km_bins ?? 102;
-  const nh2Bins = hs['NH-2 Barwa-Adda-Panagarh']?.corridor_summary?.active_1km_bins ?? 124;
+  const nh9Sum = hs['NH-9 Pune-Solapur']?.corridor_summary || {};
+  const nh2Sum = hs['NH-2 Barwa-Adda-Panagarh']?.corridor_summary || {};
+  const nh9Bins = nh9Sum.active_1km_bins ?? 102;
+  const nh2Bins = nh2Sum.active_1km_bins ?? 124;
+  const nh9Span = nh9Sum.min_km != null && nh9Sum.max_km != null ? `km ${Math.floor(nh9Sum.min_km)}–${Math.ceil(nh9Sum.max_km)}` : 'km 150–252';
+  const nh2Span = nh2Sum.min_km != null && nh2Sum.max_km != null ? `km ${Math.floor(nh2Sum.min_km)}–${Math.ceil(nh2Sum.max_km)}` : 'km 398–521';
   const totalKm = nh9Bins + nh2Bins;
-  const totalCrashes =
-    (hs['NH-9 Pune-Solapur']?.corridor_summary?.crashes ?? 0) +
-    (hs['NH-2 Barwa-Adda-Panagarh']?.corridor_summary?.crashes ?? 0);
+  const totalCrashes = (nh9Sum.crashes ?? 0) + (nh2Sum.crashes ?? 0);
 
   const allReady = Boolean(health.all_ready);
   const statusPill = allReady
@@ -144,9 +146,9 @@ export async function renderHome(container) {
 
         <article class="h-full rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex items-center justify-between gap-gutter-md">
           <div class="flex flex-col gap-gutter-xs">
-            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Highway coverage</span>
-            <span class="font-display text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">${totalKm} km</span>
-            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">NH-9 &amp; NH-2</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Active highway bins</span>
+            <span class="font-display text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">${totalKm} × 1 km</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">NH-9 (${nh9Span}) · NH-2 (${nh2Span})</span>
             <span class="expert-only ${expertCls} font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${totalCrashes ? totalCrashes.toLocaleString() : '3,249'} records · 1-km bins</span>
           </div>
           <svg width="72" height="44" viewBox="0 0 72 44" aria-hidden="true" class="shrink-0">
@@ -215,7 +217,7 @@ export async function renderHome(container) {
                 <span class="material-symbols-outlined text-headline-md" aria-hidden="true">pin_drop</span>
               </span>
               <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface dark:bg-dark-surface-container dark:text-dark-on-surface font-label text-label-sm tabular-nums">
-                NH-9 (${nh9Bins} km) · NH-2 (${nh2Bins} km)
+                NH-9 (${nh9Bins} bins) · NH-2 (${nh2Bins} bins)
               </span>
             </div>
             <div class="flex flex-col gap-gutter-xs">

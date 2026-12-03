@@ -48,16 +48,19 @@ Evaluated on an untouched final 56-day hold-out (`target_time > 2026-10-07 10:00
 
 - Beats persistence by **`-1.455 min`** (95% CI `-1.598` to `-1.307`) and typical-by-hour by **`-0.725 min`** (95% CI `-1.016` to `-0.488`).
 - Validation-derived 90% prediction interval (`-3.26` to `+4.37 min`) achieves **`90.5%`** empirical coverage on the untouched test block.
+- Partial-lag custom forecasts (`<168` hourly readings) automatically widen to validation-calibrated 90% intervals (`2h` val MAE `2.12 min` vs `168h` `1.58 min`) and display a clear partial-lag warning.
+- Weather ablation (4-fold dev CV): origin-hour `temp`, `humidity`, `aqi`, and `is_rain` are missing for `78.1%` of `dev` rows (`70.9%` overall) and slightly worsen CV MAE (`1.479` vs `1.473 min`), confirming their exclusion.
 
 ### 2. Highway Post-Crash Severity Triage (NH-9 & NH-2)
 Per-section latest-year time hold-out (NH-9 test `2018`, NH-2 test `2017`; `n_train = 2,244`, `n_test = 1,004` with `91` Fatal crashes = 9.1% prevalence; leakage-audited with 0 unreviewed columns):
 
-- **Served Binary Fatal-Risk Model:** Sigmoid-calibrated soft-voting ensemble (`voting_ensemble`: Random Forest + native-categorical HistGBM + LightGBM), selected via repeated stratified CV on `train`.
-- **Calibration:** Brier score improves from `0.1218` (uncalibrated) to **`0.0793`** (95% CI `0.0654–0.0930`) vs. constant-prevalence baseline `0.0825` (paired diff **`-0.0032`**, 95% CI `-0.0050` to `-0.0017`).
-- **F2-Tuned Triage Screening Rule (`threshold = 0.0770`):** Catches **`59/91 = 64.8%`** of Fatal crashes (Wilson 95% CI `54.6%–73.9%`) at **`16.8%` precision** (`59/351`, flagging `35.0%` of crashes — **`1.85×` lift** over random). Useful only as a **post-crash triage screening aid**, not a standalone predictor.
-- **Pre-Crash Ablation (Negative Result):** Excluding post-report fields (`context_only`) drops 3-class Fatal recall to **`8.8%`** (`8/91`), showing pre-crash road/weather context alone does not reliably predict fatality.
+- **Served Binary Fatal-Risk Model:** Sigmoid-calibrated soft-voting ensemble (`voting_ensemble`: Random Forest + native-categorical HistGBM + LightGBM, shuffled 3-fold stratified calibration so both corridors appear in every fold), selected via repeated stratified CV on `train`.
+- **Calibration:** Brier score improves from `0.1218` (uncalibrated) to **`0.0776`** (95% CI `0.0644–0.0908`) vs. constant-prevalence baseline `0.0825` (paired diff **`-0.0049`**, 95% CI `-0.0081` to `-0.0021`).
+- **F2-Tuned Triage Screening Rule (`threshold = 0.0748`):** Catches **`61/91 = 67.0%`** of Fatal crashes (Wilson 95% CI `56.9%–75.8%`) at **`15.4%` precision** (`61/397`, flagging `39.5%` of crashes — **`1.70×` lift** over random). Useful only as a **post-crash triage screening aid**, not a standalone predictor.
+- **Pre-Crash Ablation (Negative Result):** Excluding post-report fields (`context_only`) drops 3-class Fatal recall to **`7.7%`** (`7/91`), showing pre-crash road/weather context alone does not reliably predict fatality.
 
 ### 3. Highway Crash Hotspots (1-D Chainage Analysis)
+- **Observed corridor spans vs. buffered input bounds:** NH-9 covers **`102` active 1-km bins** across observed milestones `km 150.0–251.8` (buffered Crash Triage input range `140–260 km`); NH-2 covers **`124` active 1-km bins** across observed milestones `km 398.24–521.13` (buffered input range `390–530 km`). The public CSV contains `0` GPS coordinate columns.
 - **Crash-density persistence (fixed 1-km bins):** Ranking 1-km bins by prior-year crash count captures **`1.25×–1.71×`** random share across 3 test years on NH-9 and **`2.81×`** on NH-2's single `2017` test year, avoiding the multi-kilometer corridor chaining exhibited by 1-D DBSCAN (`eps = 0.5 km`).
 - **Severity multiple-testing audit:** After 1,000-shuffle permutation testing (`p = 0.286` NH-9, `p = 0.097` NH-2) and Benjamini–Hochberg FDR correction (`q < 0.05`), **0 bins** are statistically confirmed as elevated-severity hotspots; flagged stretches are presented honestly as **candidates only**.
 

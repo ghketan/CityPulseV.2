@@ -494,17 +494,92 @@
       },
       "cv_macro_f1_mean": 0.5911788329585944
     },
+    "binary_leaderboard_train_cv": [
+      {
+        "model": "voting_ensemble",
+        "params": {
+          "weights": [
+            1,
+            1,
+            1
+          ]
+        },
+        "cv_macro_f1_mean": 0.5911788329585944,
+        "cv_macro_f1_std": 0.031990458845042355,
+        "cv_folds": 10
+      },
+      {
+        "model": "hist_gbm",
+        "params": {
+          "max_iter": 200,
+          "max_leaf_nodes": 31,
+          "learning_rate": 0.03,
+          "min_samples_leaf": 20,
+          "l2_regularization": 2.0
+        },
+        "cv_macro_f1_mean": 0.5841134567579412,
+        "cv_macro_f1_std": 0.024947629999363386,
+        "cv_folds": 10
+      },
+      {
+        "model": "hist_gbm",
+        "params": {
+          "max_iter": 200,
+          "max_leaf_nodes": 15,
+          "learning_rate": 0.05,
+          "min_samples_leaf": 20,
+          "l2_regularization": 2.0
+        },
+        "cv_macro_f1_mean": 0.5840962713779818,
+        "cv_macro_f1_std": 0.031239368883556703,
+        "cv_folds": 10
+      },
+      {
+        "model": "random_forest",
+        "params": {
+          "n_estimators": 300,
+          "min_samples_leaf": 8
+        },
+        "cv_macro_f1_mean": 0.5802711051392426,
+        "cv_macro_f1_std": 0.03445177006268381,
+        "cv_folds": 10
+      },
+      {
+        "model": "lightgbm",
+        "params": {
+          "n_estimators": 300,
+          "num_leaves": 15,
+          "learning_rate": 0.05,
+          "min_child_samples": 5
+        },
+        "cv_macro_f1_mean": 0.5680198548076936,
+        "cv_macro_f1_std": 0.022146717098454442,
+        "cv_folds": 10
+      },
+      {
+        "model": "lightgbm",
+        "params": {
+          "n_estimators": 150,
+          "num_leaves": 15,
+          "learning_rate": 0.05,
+          "min_child_samples": 5
+        },
+        "cv_macro_f1_mean": 0.5641772515421599,
+        "cv_macro_f1_std": 0.02061215932005191,
+        "cv_folds": 10
+      }
+    ],
     "brier_uncalibrated": 0.12177458104538622,
-    "brier_sigmoid_calibrated": 0.07927504737869268,
+    "brier_sigmoid_calibrated": 0.07763234848731282,
     "brier_sigmoid_calibrated_ci95_row_bootstrap": [
-      0.06537339281312236,
-      0.09297758246157206
+      0.0643722368812283,
+      0.09081805415688891
     ],
     "brier_constant_prevalence_baseline": 0.08252186158154295,
-    "brier_diff_calibrated_minus_baseline": -0.003246814202850279,
+    "brier_diff_calibrated_minus_baseline": -0.004889513094230136,
     "brier_diff_ci95_row_bootstrap": [
-      -0.0049555641240209124,
-      -0.0017342182938267557
+      -0.008145787053810928,
+      -0.0020938774992469884
     ],
     "reliability_uncalibrated": [
       {
@@ -528,176 +603,176 @@
         "n": 201
       },
       {
-        "mean_predicted": 0.559931768737239,
+        "mean_predicted": 0.5599317687372392,
         "observed_rate": 0.1791044776119403,
         "n": 201
       }
     ],
     "reliability_calibrated": [
       {
-        "mean_predicted": 0.049650822116390644,
-        "observed_rate": 0.04477611940298507,
+        "mean_predicted": 0.04119945331371427,
+        "observed_rate": 0.03482587064676617,
         "n": 201
       },
       {
-        "mean_predicted": 0.05682268470100323,
-        "observed_rate": 0.03980099502487562,
+        "mean_predicted": 0.04996357747585962,
+        "observed_rate": 0.05970149253731343,
         "n": 201
       },
       {
-        "mean_predicted": 0.06572296091705221,
-        "observed_rate": 0.05,
+        "mean_predicted": 0.06413273997556686,
+        "observed_rate": 0.055,
         "n": 200
       },
       {
-        "mean_predicted": 0.08352738931364727,
-        "observed_rate": 0.13930348258706468,
+        "mean_predicted": 0.09317212355436692,
+        "observed_rate": 0.11940298507462686,
         "n": 201
       },
       {
-        "mean_predicted": 0.12898469570627338,
-        "observed_rate": 0.1791044776119403,
+        "mean_predicted": 0.17931348004327533,
+        "observed_rate": 0.18407960199004975,
         "n": 201
       }
     ],
-    "alert_threshold_from_train_oof_f2": 0.07697477777188651,
+    "alert_threshold_from_train_oof_f2": 0.07483879125205317,
     "alert_recall": {
-      "k": 59,
+      "k": 61,
       "n": 91,
-      "value": 0.6483516483516484,
+      "value": 0.6703296703296703,
       "wilson95": [
-        0.5460564927584927,
-        0.7386287086721032
+        0.5685683540449548,
+        0.7582924327827664
       ]
     },
     "alert_precision": {
-      "k": 59,
-      "n": 351,
-      "value": 0.16809116809116809,
+      "k": 61,
+      "n": 397,
+      "value": 0.15365239294710328,
       "wilson95": [
-        0.1326100038802849,
-        0.2107589810414379
+        0.12151285453583949,
+        0.1924306084181054
       ]
     },
-    "alert_lift_over_random": 1.8545443160827775,
-    "alert_rate_share_of_test": 0.34960159362549803,
+    "alert_lift_over_random": 1.6952417859218867,
+    "alert_rate_share_of_test": 0.3954183266932271,
     "shap_global_mean_abs_fatal_risk": {
-      "Nature_of_Accident_B1": 0.0634,
-      "chainage_km": 0.0249,
-      "Vehicle_Type_Involved_J_V1": 0.0226,
-      "month": 0.0213,
-      "Road_Condition_F": 0.0173,
-      "Weather_Conditions_H": 0.0169,
-      "hour": 0.0131,
-      "Vehicle_Type_Involved_J_V2": 0.0107,
-      "Accident_Location_A": 0.0096,
-      "dow": 0.0074,
-      "Number_of_Vehicles": 0.0047,
-      "Intersection_Type_G": 0.0045,
-      "Road_Feature_E": 0.0026
+      "Nature_of_Accident_B1": 0.0586,
+      "chainage_km": 0.021,
+      "Vehicle_Type_Involved_J_V1": 0.0173,
+      "Road_Condition_F": 0.0171,
+      "Weather_Conditions_H": 0.0166,
+      "month": 0.0143,
+      "hour": 0.0105,
+      "Vehicle_Type_Involved_J_V2": 0.0102,
+      "Accident_Location_A": 0.0084,
+      "Intersection_Type_G": 0.0058,
+      "dow": 0.0058,
+      "Number_of_Vehicles": 0.0041,
+      "Road_Feature_E": 0.0016
     },
     "shap_fold_stability": [
       {
         "feature": "Nature_of_Accident_B1",
-        "mean_abs_shap": 0.0721,
-        "std_abs_shap": 0.0132,
+        "mean_abs_shap": 0.0671,
+        "std_abs_shap": 0.0111,
         "min_rank": 1,
         "max_rank": 1,
         "top_k_folds": "3/3"
       },
       {
-        "feature": "month",
-        "mean_abs_shap": 0.0326,
-        "std_abs_shap": 0.0133,
-        "min_rank": 2,
-        "max_rank": 6,
-        "top_k_folds": "2/3"
-      },
-      {
         "feature": "chainage_km",
-        "mean_abs_shap": 0.0319,
-        "std_abs_shap": 0.0118,
+        "mean_abs_shap": 0.0312,
+        "std_abs_shap": 0.0036,
         "min_rank": 2,
-        "max_rank": 6,
-        "top_k_folds": "2/3"
+        "max_rank": 2,
+        "top_k_folds": "3/3"
       },
       {
         "feature": "Vehicle_Type_Involved_J_V1",
-        "mean_abs_shap": 0.0285,
-        "std_abs_shap": 0.0118,
+        "mean_abs_shap": 0.0225,
+        "std_abs_shap": 0.006,
         "min_rank": 3,
         "max_rank": 7,
         "top_k_folds": "2/3"
       },
       {
         "feature": "Road_Condition_F",
-        "mean_abs_shap": 0.0203,
-        "std_abs_shap": 0.0123,
-        "min_rank": 3,
-        "max_rank": 13,
-        "top_k_folds": "2/3"
+        "mean_abs_shap": 0.0195,
+        "std_abs_shap": 0.0027,
+        "min_rank": 4,
+        "max_rank": 5,
+        "top_k_folds": "3/3"
       },
       {
-        "feature": "hour",
-        "mean_abs_shap": 0.0173,
-        "std_abs_shap": 0.0061,
+        "feature": "month",
+        "mean_abs_shap": 0.0192,
+        "std_abs_shap": 0.0077,
         "min_rank": 4,
-        "max_rank": 9,
+        "max_rank": 8,
         "top_k_folds": "2/3"
       },
       {
         "feature": "Weather_Conditions_H",
-        "mean_abs_shap": 0.0167,
-        "std_abs_shap": 0.0067,
-        "min_rank": 4,
+        "mean_abs_shap": 0.0181,
+        "std_abs_shap": 0.0047,
+        "min_rank": 3,
+        "max_rank": 6,
+        "top_k_folds": "1/3"
+      },
+      {
+        "feature": "hour",
+        "mean_abs_shap": 0.0134,
+        "std_abs_shap": 0.0022,
+        "min_rank": 6,
+        "max_rank": 7,
+        "top_k_folds": "0/3"
+      },
+      {
+        "feature": "dow",
+        "mean_abs_shap": 0.0095,
+        "std_abs_shap": 0.0034,
+        "min_rank": 5,
         "max_rank": 10,
         "top_k_folds": "1/3"
       },
       {
-        "feature": "dow",
-        "mean_abs_shap": 0.0159,
-        "std_abs_shap": 0.0033,
-        "min_rank": 5,
-        "max_rank": 8,
-        "top_k_folds": "1/3"
-      },
-      {
         "feature": "Intersection_Type_G",
-        "mean_abs_shap": 0.0081,
-        "std_abs_shap": 0.0021,
+        "mean_abs_shap": 0.0092,
+        "std_abs_shap": 0.0026,
         "min_rank": 8,
-        "max_rank": 11,
+        "max_rank": 10,
         "top_k_folds": "0/3"
       },
       {
         "feature": "Accident_Location_A",
-        "mean_abs_shap": 0.0071,
-        "std_abs_shap": 0.0041,
-        "min_rank": 7,
-        "max_rank": 12,
-        "top_k_folds": "0/3"
-      },
-      {
-        "feature": "Vehicle_Type_Involved_J_V2",
-        "mean_abs_shap": 0.0065,
-        "std_abs_shap": 0.0019,
+        "mean_abs_shap": 0.006,
+        "std_abs_shap": 0.0031,
         "min_rank": 9,
         "max_rank": 11,
         "top_k_folds": "0/3"
       },
       {
+        "feature": "Vehicle_Type_Involved_J_V2",
+        "mean_abs_shap": 0.0059,
+        "std_abs_shap": 0.0015,
+        "min_rank": 9,
+        "max_rank": 12,
+        "top_k_folds": "0/3"
+      },
+      {
         "feature": "Road_Feature_E",
-        "mean_abs_shap": 0.004,
-        "std_abs_shap": 0.0036,
-        "min_rank": 8,
+        "mean_abs_shap": 0.0025,
+        "std_abs_shap": 0.0011,
+        "min_rank": 11,
         "max_rank": 13,
         "top_k_folds": "0/3"
       },
       {
         "feature": "Number_of_Vehicles",
-        "mean_abs_shap": 0.003,
-        "std_abs_shap": 0.0019,
-        "min_rank": 11,
+        "mean_abs_shap": 0.0021,
+        "std_abs_shap": 0.0009,
+        "min_rank": 12,
         "max_rank": 13,
         "top_k_folds": "0/3"
       }
@@ -1560,5 +1635,5 @@
     }
   },
   "coordinates_present_columns": [],
-  "runtime_seconds": 331.8
+  "runtime_seconds": 461.8
 }

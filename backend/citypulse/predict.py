@@ -26,6 +26,29 @@ def _corridor_name(km: float) -> str:
     return cd.SECTION_NAMES[1] if km > cd.SECTION_SPLIT_KM else cd.SECTION_NAMES[0]
 
 
+def _resolve_section(raw: object) -> str | None:
+    """Resolve a user-supplied section name or corridor tag to its canonical section name, or None if invalid."""
+    s = str(raw).strip().lower()
+    if not s:
+        return None
+    for sec, spec in cd.CORRIDOR_SPECS.items():
+        if s == sec.lower() or s == spec["csv_tag"].lower():
+            return sec
+    return None
+
+
+def _select_lag_tier(n_lags: int) -> tuple[str, str]:
+    if n_lags >= 168:
+        return "168", "full_168h"
+    if n_lags >= 24:
+        return "24", "day_24h"
+    if n_lags >= 12:
+        return "12", "half_day_12h"
+    if n_lags >= 6:
+        return "6", "short_6h"
+    return "2", "minimal_2h"
+
+
 def _to_float(value, field_msg: str) -> float:
     if value is True or value is False:
         raise ValueError(f"{field_msg} (booleans are not allowed)")
@@ -71,6 +94,21 @@ def forecast_traffic(
     dist = _to_float(distance_km, "distance_km must be a number")
     if not np.isfinite(dist) or not (0.5 <= dist <= 100.0):
         raise ValueError("distance must be between 0.5 and 100 km")
+    route_dists = bundle.get("route_distances") or {}
+    if route_code in route_dists:
+        route_med = float(route_dists[route_code])
+        bounds = (bundle.get("route_distance_bounds") or {}).get(route_code)
+        if bounds and len(bounds) == 2:
+            lo_d = max(0.5, min(float(bounds[0]) * 0.85, route_med * 0.6))
+            hi_d = min(100.0, max(float(bounds[1]) * 1.15, route_med * 1.5))
+        else:
+            lo_d = max(0.5, route_med * 0.5)
+            hi_d = min(100.0, route_med * 2.0)
+        if not (lo_d <= dist <= hi_d):
+            raise ValueError(
+                f"distance_km ({dist:.1f} km) is inconsistent with route {route_code!r} "
+                f"(typical {route_med:.1f} km; expected {lo_d:.1f}-{hi_d:.1f} km)"
+            )
     if not isinstance(last_hour, (str, pd.Timestamp)) or (isinstance(last_hour, str) and not last_hour.strip()):
         raise ValueError("last_hour must be a valid timestamp string or Timestamp")
     try:
@@ -86,12 +124,35 @@ def forecast_traffic(
     row = feats.iloc[[-1]].assign(route_id=bundle["routes"].index(route_code))
 
     pred = float(bundle["model"].predict(row[bundle["features"]])[0])
-    lo = max(0.0, pred + float(bundle["interval"][0]))
-    hi = max(lo, pred + float(bundle["interval"][1]))
+    tier_key, tier_label = _select_lag_tier(len(vals))
+    partial_intervals = bundle.get("partial_lag_intervals") or {}
+    interval_offsets = partial_intervals.get(tier_key, bundle["interval"])
+    lo = max(0.0, pred + float(interval_offsets[0]))
+    hi = max(lo, pred + float(interval_offsets[1]))
     ff = float(bundle["free_flow"][route_code])
     delay = pred / ff
     cls = int(np.digitize(delay, CLASS_EDGES))
     drivers = explain.local_shap_traffic(bundle["model"], row, bundle["features"], top_k=top_drivers)
+
+    has_full = len(vals) >= 168
+    partial_maes = bundle.get("partial_lag_mae") or {}
+    expected_mae = float(partial_maes[tier_key]) if tier_key in partial_maes else None
+    full_mae = float(partial_maes["168"]) if "168" in partial_maes else None
+    partial_warning = None
+    if not has_full:
+        missing_parts = []
+        if len(vals) < 24:
+            missing_parts.append("24-hour")
+        missing_parts.append("7-day")
+        missing_txt = " & ".join(missing_parts)
+        mae_note = (
+            f" Validation MAE widens from ~{full_mae:.2f} min (168h) to ~{expected_mae:.2f} min at this lag depth, and the 90% range is adjusted accordingly."
+            if (expected_mae is not None and full_mae is not None)
+            else " Accuracy is lower than the full-lag benchmark because longer seasonal lags are unavailable."
+        )
+        partial_warning = (
+            f"Partial-lag mode ({len(vals)} of 168 hourly readings supplied; missing {missing_txt} lags).{mae_note}"
+        )
 
     return {
         "predicted_minutes": pred,
@@ -100,7 +161,11 @@ def forecast_traffic(
         "delay_index": delay,
         "target_time": str(end + pd.Timedelta(hours=bundle["horizon"])),
         "n_lags_supplied": len(vals),
-        "has_full_lags": len(vals) >= 168,
+        "has_full_lags": has_full,
+        "lag_tier": tier_label,
+        "expected_mae_minutes": expected_mae,
+        "partial_lag_warning": partial_warning,
+        "distance_km": dist,
         "drivers": drivers,
     }
 
@@ -135,15 +200,32 @@ def predict_fatal_risk(bundle: dict, inputs: dict, top_drivers: int = 5) -> dict
                 raise ValueError(f"{c} must be between {lo} and {hi}")
         row[c] = x
 
+    section = _corridor_name(row["chainage_km"]) if "chainage_km" in row else None
+    if "section" in inputs and inputs["section"] is not None and str(inputs["section"]).strip() != "":
+        raw_sec = inputs["section"]
+        resolved = _resolve_section(raw_sec)
+        if resolved is None:
+            valid_list = ", ".join(f"{sec!r} ({spec['csv_tag']!r})" for sec, spec in cd.CORRIDOR_SPECS.items())
+            raise ValueError(f"unknown section {raw_sec!r}; expected one of {valid_list}")
+        if section is not None and resolved != section:
+            raise ValueError(
+                f"section {raw_sec!r} does not match chainage_km={row['chainage_km']} (which lies on {section!r})"
+            )
+
     X = pd.DataFrame([row])[cats + nums]
     probs_bin = bundle["fatal_model"].predict_proba(X)[0]
     p_non_fatal, p_fatal = float(probs_bin[0]), float(probs_bin[1])
 
     severity_probs = None
+    severity_class_note = None
     if bundle.get("mode_model") is not None and bundle.get("mode") == "3class":
         p3 = bundle["mode_model"].predict_proba(X)[0]
         names = bundle.get("class_names", MODE_3CLASS_NAMES)
         severity_probs = {name: float(val) for name, val in zip(names, p3)}
+        severity_class_note = (
+            "Uncalibrated, class-balanced 3-class Random Forest scores (useful for comparing Grievous vs. Minor/none; "
+            "always use the sigmoid-calibrated binary Fatal probability above for actual fatality risk)."
+        )
 
     drivers = explain.local_shap_crash(
         bundle["fatal_model"],
@@ -152,12 +234,12 @@ def predict_fatal_risk(bundle: dict, inputs: dict, top_drivers: int = 5) -> dict
         background=bundle.get("shap_background"),
     )
 
-    section = _corridor_name(row["chainage_km"]) if "chainage_km" in row else None
     threshold = float(bundle["threshold"])
     return {
         "fatal_risk_probability": p_fatal,
         "probabilities": {"Non-Fatal": p_non_fatal, "Fatal": p_fatal},
         "severity_class_probabilities": severity_probs,
+        "severity_class_note": severity_class_note,
         "alert": bool(p_fatal >= threshold),
         "threshold": threshold,
         "section": section,

@@ -126,13 +126,16 @@ export async function renderTraffic(container) {
       <!-- Hero Verdict Card -->
       <article id="verdict-card" class="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-lg transition-opacity duration-micro" aria-live="polite">
         <div class="flex flex-wrap items-center justify-between gap-gutter-md">
-          <div class="flex flex-wrap items-center gap-gutter-md">
-            <h2 id="verdict-route-title" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">—</h2>
-            <span id="verdict-timestamp" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">—</span>
-            <span id="verdict-status-badge" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-status-low-soft text-on-status-low-soft font-label text-label-sm">
-              <span id="verdict-status-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">check_circle</span>
-              <span id="verdict-status-label">Loading</span>
-            </span>
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex flex-wrap items-center gap-gutter-md">
+              <h2 id="verdict-route-title" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">—</h2>
+              <span id="verdict-timestamp" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">—</span>
+              <span id="verdict-status-badge" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-status-low-soft text-on-status-low-soft font-label text-label-sm">
+                <span id="verdict-status-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">check_circle</span>
+                <span id="verdict-status-label">Loading</span>
+              </span>
+            </div>
+            <p id="verdict-route-full" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">—</p>
           </div>
           <div class="flex items-center gap-gutter-sm">
             <button id="copy-link-btn" type="button" aria-label="Copy share link" title="Copy shareable link" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-primary-container">
@@ -223,7 +226,10 @@ export async function renderTraffic(container) {
           <div class="flex flex-col gap-gutter-xs">
             <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
               <label for="custom-durations" class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Recent hourly durations (oldest first, comma-separated minutes)</label>
-              <button id="fill-replay-btn" type="button" class="font-label text-label-sm text-light-primary dark:text-dark-primary underline underline-offset-2">Fill from current replay</button>
+              <div class="flex items-center gap-gutter-md">
+                <button id="fill-replay-btn" type="button" class="font-label text-label-sm text-light-primary dark:text-dark-primary underline underline-offset-2">Fill 12h from replay</button>
+                <button id="fill-full-lags-btn" type="button" class="font-label text-label-sm text-light-primary dark:text-dark-primary underline underline-offset-2">Fill 168h (full lags)</button>
+              </div>
             </div>
             <textarea id="custom-durations" rows="2" class="w-full rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-sm tabular-nums p-gutter-md focus:ring-2 focus:ring-light-primary"></textarea>
             <p id="custom-error" role="alert" class="hidden font-body text-body-sm text-status-high"></p>
@@ -234,12 +240,12 @@ export async function renderTraffic(container) {
               <input id="custom-last-hour" type="text" value="2026-11-18 17:00" class="rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-sm tabular-nums py-gutter-sm px-gutter-md">
             </div>
             <div class="flex flex-col gap-gutter-xs">
-              <label for="custom-distance" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Route distance (km)</label>
-              <input id="custom-distance" type="number" step="0.1" min="0.5" max="100" value="${Number(selectedRoute.median_distance_km).toFixed(1)}" class="rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-sm tabular-nums py-gutter-sm px-gutter-md">
+              <label for="custom-distance" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Route distance (km · fixed to selected route)</label>
+              <input id="custom-distance" type="number" step="0.1" readonly aria-readonly="true" value="${Number(selectedRoute.median_distance_km).toFixed(1)}" class="rounded bg-light-surface-container dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-body text-body-sm tabular-nums py-gutter-sm px-gutter-md cursor-not-allowed">
             </div>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-gutter-md">
-            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Supplying fewer than 168 hourly lags uses available lags only.</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Full benchmark accuracy uses 168 hourly readings (7 days); shorter sequences automatically use widened validation intervals.</span>
             <button id="run-custom-btn" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg transition-transform duration-micro ease-micro hover:opacity-90 active:scale-95">
               <span>Run custom forecast</span>
             </button>
@@ -252,6 +258,7 @@ export async function renderTraffic(container) {
               </div>
               <span id="custom-result-note" class="font-body text-body-sm tabular-nums"></span>
             </div>
+            <p id="custom-partial-warning" class="hidden rounded-md bg-status-mid-soft text-on-status-mid-soft px-gutter-md py-gutter-xs font-body text-body-sm"></p>
             <ul id="custom-why" class="text-body-sm flex flex-col gap-gutter-xs"></ul>
           </div>
         </div>
@@ -300,13 +307,11 @@ export async function renderTraffic(container) {
   const peakHourBtn = container.querySelector('#peak-hour-btn');
 
   function populateHours() {
+    const allDates = Object.keys(selectedRoute.available_hours_by_date).sort();
     const hrs = selectedRoute.available_hours_by_date[selectedDate] || [];
-    if (!hrs.length) {
-      const allDates = Object.keys(selectedRoute.available_hours_by_date).sort();
-      if (allDates.length) {
-        selectedDate = allDates[allDates.length - 1];
-        dateInput.value = selectedDate;
-      }
+    if (!hrs.length && allDates.length) {
+      selectedDate = allDates[allDates.length - 1];
+      dateInput.value = selectedDate;
     }
     const validHrs = selectedRoute.available_hours_by_date[selectedDate] || [];
     if (!validHrs.includes(selectedHour)) {
@@ -315,9 +320,14 @@ export async function renderTraffic(container) {
     hourSelect.innerHTML = validHrs
       .map((h) => `<option value="${h}" ${h === selectedHour ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`)
       .join('');
-    const idx = validHrs.indexOf(selectedHour);
-    prevHourBtn.disabled = idx <= 0;
-    nextHourBtn.disabled = idx < 0 || idx >= validHrs.length - 1;
+    const dIdx = allDates.indexOf(selectedDate);
+    const hIdx = validHrs.indexOf(selectedHour);
+    const atStart = dIdx <= 0 && hIdx <= 0;
+    const atEnd = dIdx >= allDates.length - 1 && (hIdx < 0 || hIdx >= validHrs.length - 1);
+    prevHourBtn.disabled = atStart;
+    prevHourBtn.title = atStart ? 'Earliest stored reading' : 'Previous hour';
+    nextHourBtn.disabled = atEnd;
+    nextHourBtn.title = atEnd ? 'Latest stored reading' : 'Next hour';
   }
 
   function renderRibbon(d) {
@@ -357,10 +367,14 @@ export async function renderTraffic(container) {
     const targetX = xPos(totalSlots);
     const lastVal = hist[lastIdx].minutes;
 
-    // Usual reference tick at target
+    // Usual & persistence reference ticks at target
     if (d.typical_minutes != null) {
       const typY = yPos(d.typical_minutes);
-      out += `<line x1="${targetX - 18}" y1="${typY}" x2="${targetX + 18}" y2="${typY}" class="stroke-muted-sage" stroke-width="2" stroke-dasharray="2 2"/>`;
+      out += `<line x1="${targetX - 18}" y1="${typY}" x2="${targetX + 18}" y2="${typY}" class="stroke-muted-sage cursor-pointer chart-pt" stroke-width="2" stroke-dasharray="2 2" data-info="Typical for this hour: ${d.typical_minutes.toFixed(1)} min"/>`;
+    }
+    if (d.persistence_minutes != null) {
+      const perY = yPos(d.persistence_minutes);
+      out += `<line x1="${targetX - 12}" y1="${perY}" x2="${targetX + 12}" y2="${perY}" class="stroke-light-outline dark:stroke-dark-outline cursor-pointer chart-pt" stroke-width="1.5" stroke-dasharray="1 2" data-info="Persistence baseline (same as prior hour): ${d.persistence_minutes.toFixed(1)} min"/>`;
     }
 
     // Origin vertical divider
@@ -567,6 +581,8 @@ export async function renderTraffic(container) {
       verdictCard.style.opacity = '1';
 
       container.querySelector('#verdict-route-title').textContent = d.label_short;
+      const fullEl = container.querySelector('#verdict-route-full');
+      if (fullEl) fullEl.textContent = `${d.label_full} · ${Number(d.distance_km).toFixed(1)} km`;
       container.querySelector('#verdict-timestamp').textContent = `${d.date} · ${String(d.hour).padStart(2, '0')}:00`;
 
       const predEl = container.querySelector('#kpi-predicted');
@@ -634,6 +650,8 @@ export async function renderTraffic(container) {
     selectedRoute = routes.find((r) => r.route_code === routeSelect.value) || routes[0];
     dateInput.min = selectedRoute.min_date || '';
     dateInput.max = selectedRoute.max_date || '';
+    const customDist = container.querySelector('#custom-distance');
+    if (customDist) customDist.value = Number(selectedRoute.median_distance_km).toFixed(1);
     if (!selectedRoute.available_hours_by_date[selectedDate]) {
       selectedDate = selectedRoute.default_date;
       dateInput.value = selectedDate || '';
@@ -664,22 +682,44 @@ export async function renderTraffic(container) {
   });
 
   prevHourBtn.addEventListener('click', () => {
+    const allDates = Object.keys(selectedRoute.available_hours_by_date).sort();
     const hrs = selectedRoute.available_hours_by_date[selectedDate] || [];
     const idx = hrs.indexOf(selectedHour);
     if (idx > 0) {
       selectedHour = hrs[idx - 1];
       populateHours();
       loadReplay();
+    } else {
+      const dIdx = allDates.indexOf(selectedDate);
+      if (dIdx > 0) {
+        selectedDate = allDates[dIdx - 1];
+        dateInput.value = selectedDate;
+        const prevHrs = selectedRoute.available_hours_by_date[selectedDate] || [];
+        selectedHour = prevHrs[prevHrs.length - 1];
+        populateHours();
+        loadReplay();
+      }
     }
   });
 
   nextHourBtn.addEventListener('click', () => {
+    const allDates = Object.keys(selectedRoute.available_hours_by_date).sort();
     const hrs = selectedRoute.available_hours_by_date[selectedDate] || [];
     const idx = hrs.indexOf(selectedHour);
     if (idx >= 0 && idx < hrs.length - 1) {
       selectedHour = hrs[idx + 1];
       populateHours();
       loadReplay();
+    } else {
+      const dIdx = allDates.indexOf(selectedDate);
+      if (dIdx >= 0 && dIdx < allDates.length - 1) {
+        selectedDate = allDates[dIdx + 1];
+        dateInput.value = selectedDate;
+        const nextHrs = selectedRoute.available_hours_by_date[selectedDate] || [];
+        selectedHour = nextHrs[0];
+        populateHours();
+        loadReplay();
+      }
     }
   });
 
@@ -720,6 +760,16 @@ export async function renderTraffic(container) {
   }
   wireAccordion('heatstrip-toggle', 'heatstrip-panel', 'heatstrip-chevron');
   wireAccordion('custom-toggle', 'custom-panel', 'custom-chevron');
+  if (params.get('advanced') === '1') {
+    const cBtn = container.querySelector('#custom-toggle');
+    const cPanel = container.querySelector('#custom-panel');
+    const cChev = container.querySelector('#custom-chevron');
+    if (cBtn && cPanel && cChev) {
+      cBtn.setAttribute('aria-expanded', 'true');
+      cPanel.classList.remove('hidden');
+      cChev.style.transform = 'rotate(180deg)';
+    }
+  }
 
   container.querySelector('#fill-replay-btn').addEventListener('click', () => {
     if (!currentReplay?.history?.length) return;
@@ -728,10 +778,19 @@ export async function renderTraffic(container) {
     showToast(`Filled ${currentReplay.history.length} hourly readings from current replay`);
   });
 
+  container.querySelector('#fill-full-lags-btn')?.addEventListener('click', () => {
+    const arr = currentReplay?.recent_durations_168h || [];
+    if (!arr.length) return;
+    const ta = container.querySelector('#custom-durations');
+    ta.value = arr.map((v) => Math.round(v)).join(', ');
+    showToast(`Filled ${arr.length} hourly readings (${arr.length >= 168 ? 'full 7-day lags' : 'all prior test readings available'})`);
+  });
+
   container.querySelector('#run-custom-btn').addEventListener('click', async () => {
     const ta = container.querySelector('#custom-durations');
     const errEl = container.querySelector('#custom-error');
     const resBox = container.querySelector('#custom-result');
+    const warnEl = container.querySelector('#custom-partial-warning');
     errEl.classList.add('hidden');
     ta.classList.remove('shake-error', 'border-status-high');
     try {
@@ -739,12 +798,21 @@ export async function renderTraffic(container) {
         route_code: selectedRoute.route_code,
         durations_text: ta.value,
         last_hour: container.querySelector('#custom-last-hour').value,
-        distance_km: parseFloat(container.querySelector('#custom-distance').value),
+        distance_km: Number(selectedRoute.median_distance_km),
       });
       container.querySelector('#custom-result-val').textContent =
         `${resp.predicted_minutes.toFixed(1)} min (${resp.status})`;
       container.querySelector('#custom-result-note').textContent =
         `Likely range (90%): ${resp.interval_90pct[0].toFixed(0)}–${resp.interval_90pct[1].toFixed(0)} min · ${resp.n_lags_supplied} reading(s) used`;
+      if (warnEl) {
+        if (resp.partial_lag_warning) {
+          warnEl.textContent = resp.partial_lag_warning;
+          warnEl.classList.remove('hidden');
+        } else {
+          warnEl.textContent = '';
+          warnEl.classList.add('hidden');
+        }
+      }
       container.querySelector('#custom-why').innerHTML = (resp.why_sentences || [])
         .map((s) => `<li>• ${formatBoldMarkdown(s)}</li>`)
         .join('');

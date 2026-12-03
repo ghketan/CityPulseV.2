@@ -37,10 +37,10 @@ export async function renderStretches(container) {
 
         <div class="inline-flex flex-wrap p-gutter-xs rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-xs self-start" role="group" aria-label="Select highway corridor">
           <button type="button" data-hw="nh9" class="hw-toggle px-gutter-md py-gutter-sm rounded-full font-label text-label-sm transition-colors duration-micro ease-micro ${currentHw === 'nh9' ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}">
-            NH-9 Pune–Solapur (102 active km)
+            NH-9 Pune–Solapur (km 150–252 · 102 active 1-km bins)
           </button>
           <button type="button" data-hw="nh2" class="hw-toggle px-gutter-md py-gutter-sm rounded-full font-label text-label-sm transition-colors duration-micro ease-micro ${currentHw === 'nh2' ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}">
-            NH-2 Barwa-Adda–Panagarh (124 active km)
+            NH-2 Barwa-Adda–Panagarh (km 398–521 · 124 active 1-km bins)
           </button>
         </div>
       </header>
@@ -68,6 +68,10 @@ export async function renderStretches(container) {
             <p class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface text-pretty">
               Crash counts repeat across years; higher local severity is <strong class="font-semibold">not</strong> confirmed above chance.
             </p>
+            <a href="/help?tab=validation&mode=expert" data-spa-link class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-primary dark:text-dark-primary underline underline-offset-2 mt-gutter-xs">
+              <span>See statistical test</span>
+              <span class="material-symbols-outlined text-body-sm" aria-hidden="true">arrow_forward</span>
+            </a>
           </article>
         </section>
 
@@ -116,7 +120,7 @@ export async function renderStretches(container) {
           <div class="flex flex-wrap items-center justify-between gap-gutter-md">
             <div>
               <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Expert audit: Multiple testing, stability &amp; DBSCAN</h2>
-              <p class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">1,000-shuffle permutation test · Benjamini-Hochberg FDR · 1-D DBSCAN (eps = 0.5 km)</p>
+              <p id="exp-audit-sub" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">1,000-shuffle permutation test · Benjamini-Hochberg FDR · 1-D DBSCAN (eps = 0.5 km) · 0 GPS columns in CSV</p>
             </div>
             <div class="inline-flex flex-wrap p-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-xs" role="tablist">
               <button type="button" role="tab" aria-selected="true" data-exptab="testing" class="exp-tab px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-mono text-mono-sm">Multiple testing</button>
@@ -254,10 +258,40 @@ export async function renderStretches(container) {
       </div>`;
     }).join('');
 
-    // Tab 2: Year stability
+    const coordCols = d.coordinates_present_columns || [];
+    const subEl = container.querySelector('#exp-audit-sub');
+    if (subEl) {
+      subEl.textContent = `1,000-shuffle permutation test · Benjamini-Hochberg FDR · 1-D DBSCAN (eps = 0.5 km) · GPS columns in CSV: ${coordCols.length ? coordCols.join(', ') : '0 (1-D chainage only)'}`;
+    }
+
+    // Tab 2: Year stability (with SVG comparison chart + cards)
     const stab = d.fixed_1km_bins?.stability_top10 || [];
-    container.querySelector('#exp-tab-stability').innerHTML = stab.length
-      ? `<p class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Top-10 prior-year 1-km bins capturing next-year crashes vs random baseline (${escapeHtml(d.section)}):</p>
+    const stabEl = container.querySelector('#exp-tab-stability');
+    if (stab.length) {
+      const maxShare = Math.max(0.25, ...stab.map((r) => Math.max(Number(r.captured_share), Number(r.random_expected_share)))) * 1.15;
+      const W = 640, H = 160, padL = 44, padR = 20, padT = 18, padB = 30;
+      const plotH = H - padT - padB;
+      const step = (W - padL - padR) / stab.length;
+      let barsSvg = '';
+      for (let g = 0; g <= 2; g++) {
+        const v = (g / 2) * maxShare;
+        const yy = padT + plotH - (v / maxShare) * plotH;
+        barsSvg += `<line x1="${padL}" y1="${yy}" x2="${W - padR}" y2="${yy}" class="stroke-light-outline-variant dark:stroke-dark-outline-variant" stroke-dasharray="3 3"/>`;
+        barsSvg += `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end" class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant" font-size="10">${Math.round(v * 100)}%</text>`;
+      }
+      stab.forEach((row, idx) => {
+        const cx = padL + idx * step + step / 2;
+        const capH = Math.max(2, (Number(row.captured_share) / maxShare) * plotH);
+        const rndH = Math.max(2, (Number(row.random_expected_share) / maxShare) * plotH);
+        barsSvg += `<rect x="${cx - 26}" y="${padT + plotH - capH}" width="22" height="${capH}" rx="3" class="fill-status-low"><title>Captured ${(Number(row.captured_share) * 100).toFixed(1)}%</title></rect>`;
+        barsSvg += `<rect x="${cx + 4}" y="${padT + plotH - rndH}" width="22" height="${rndH}" rx="3" class="fill-muted-sage"><title>Random baseline ${(Number(row.random_expected_share) * 100).toFixed(1)}%</title></rect>`;
+        barsSvg += `<text x="${cx - 15}" y="${padT + plotH - capH - 4}" text-anchor="middle" class="fill-light-on-surface dark:fill-dark-on-surface" font-size="10">${(Number(row.captured_share) * 100).toFixed(1)}%</text>`;
+        barsSvg += `<text x="${cx + 15}" y="${padT + plotH - rndH - 4}" text-anchor="middle" class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant" font-size="10">${(Number(row.random_expected_share) * 100).toFixed(1)}%</text>`;
+        barsSvg += `<text x="${cx}" y="${H - 10}" text-anchor="middle" class="fill-light-on-surface dark:fill-dark-on-surface" font-size="11">${row.test_year} (${Number(row.lift_over_random).toFixed(2)}×)</text>`;
+      });
+      stabEl.innerHTML = `
+        <p class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Top-10 prior-year 1-km bins capturing next-year crashes (blue) vs random baseline (sage) on ${escapeHtml(d.section)}:</p>
+        <svg viewBox="0 0 ${W} ${H}" class="w-full max-w-2xl h-auto" role="img" aria-label="Year-forward top-10 bin capture vs random baseline">${barsSvg}</svg>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
           ${stab.map((row) => `
             <div class="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-md flex flex-col gap-gutter-xs">
@@ -266,43 +300,72 @@ export async function renderStretches(container) {
               <span class="text-on-status-low-soft dark:text-dark-secondary font-semibold">Lift: ${Number(row.lift_over_random).toFixed(2)}×</span>
             </div>
           `).join('')}
-        </div>`
-      : '<p class="text-light-on-surface-variant">No multi-year stability rows available.</p>';
+        </div>`;
+    } else {
+      stabEl.innerHTML = '<p class="text-light-on-surface-variant">No multi-year stability rows available.</p>';
+    }
 
-    // Tab 3: All 1-km bins table + CSV export
-    const binsSorted = (d.bins || []).slice().sort((a, b) => b.crashes - a.crashes);
+    // Tab 3: All 1-km bins searchable & sortable table + CSV export
+    const allBins = (d.bins || []).slice();
+    let tableSort = 'crashes';
+    let tableQuery = '';
     container.querySelector('#exp-tab-bins').innerHTML = `
-      <div class="flex items-center justify-between gap-gutter-sm">
-        <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Showing top 20 of ${binsSorted.length} active 1-km bins (sorted by crash count)</span>
-        <button id="export-bins-csv" type="button" class="px-gutter-md py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm">Download all ${binsSorted.length} bins (CSV)</button>
+      <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <input id="bins-search" type="search" placeholder="Filter by km (e.g. 179)..." class="rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-sm py-1 px-gutter-md">
+          <select id="bins-sort" aria-label="Sort 1-km bins" class="rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-sm py-1 px-gutter-md">
+            <option value="crashes">Sort: Crashes (desc)</option>
+            <option value="severe_rate">Sort: Severe % (desc)</option>
+            <option value="low95">Sort: Wilson low95 (desc)</option>
+            <option value="km">Sort: Milestone km (asc)</option>
+          </select>
+          <span id="bins-count-label" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"></span>
+        </div>
+        <button id="export-bins-csv" type="button" class="px-gutter-md py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm">Download all ${allBins.length} bins (CSV)</button>
       </div>
-      <div class="overflow-x-auto rounded-md border border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="overflow-x-auto max-h-96 overflow-y-auto rounded-md border border-light-outline-variant dark:border-dark-outline-variant">
         <table class="w-full text-left border-collapse font-mono text-mono-sm tabular-nums">
-          <thead>
+          <thead class="sticky top-0">
             <tr class="bg-light-surface-container-low dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant">
               <th class="p-2">Stretch</th><th class="p-2">Crashes</th><th class="p-2">Severe</th><th class="p-2">Severe %</th><th class="p-2">Wilson low95</th><th class="p-2">Unadj. flag</th>
             </tr>
           </thead>
-          <tbody>
-            ${binsSorted.slice(0, 20).map((b) => `
-              <tr class="border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
-                <td class="p-2">km ${b.km}–${b.km + 1}</td>
-                <td class="p-2">${b.crashes}</td>
-                <td class="p-2">${b.severe}</td>
-                <td class="p-2">${(b.severe_rate * 100).toFixed(1)}%</td>
-                <td class="p-2">${(b.severe_rate_low95 * 100).toFixed(1)}%</td>
-                <td class="p-2">${b.above_corridor_severe_rate ? 'Possible' : 'No'}</td>
-              </tr>
-            `).join('')}
-          </tbody>
+          <tbody id="bins-tbody"></tbody>
         </table>
       </div>
     `;
+    function renderBinsTable() {
+      const q = tableQuery.trim().toLowerCase();
+      let rows = allBins.filter((b) => !q || String(b.km).includes(q) || `km ${b.km}–${b.km + 1}`.includes(q));
+      if (tableSort === 'severe_rate') rows.sort((a, b) => b.severe_rate - a.severe_rate || b.crashes - a.crashes);
+      else if (tableSort === 'low95') rows.sort((a, b) => b.severe_rate_low95 - a.severe_rate_low95 || b.crashes - a.crashes);
+      else if (tableSort === 'km') rows.sort((a, b) => a.km - b.km);
+      else rows.sort((a, b) => b.crashes - a.crashes || b.severe_rate - a.severe_rate);
+      const lbl = container.querySelector('#bins-count-label');
+      if (lbl) lbl.textContent = `Showing ${rows.length} of ${allBins.length} bins (n ≥ 5)`;
+      const tb = container.querySelector('#bins-tbody');
+      if (tb) {
+        tb.innerHTML = rows.map((b) => `
+          <tr class="border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+            <td class="p-2">km ${b.km}–${b.km + 1}</td>
+            <td class="p-2">${b.crashes}</td>
+            <td class="p-2">${b.severe}</td>
+            <td class="p-2">${(b.severe_rate * 100).toFixed(1)}%</td>
+            <td class="p-2">${(b.severe_rate_low95 * 100).toFixed(1)}%</td>
+            <td class="p-2">${b.above_corridor_severe_rate ? 'Possible' : 'No'}</td>
+          </tr>
+        `).join('');
+      }
+    }
+    container.querySelector('#bins-search')?.addEventListener('input', (e) => { tableQuery = e.target.value; renderBinsTable(); });
+    container.querySelector('#bins-sort')?.addEventListener('change', (e) => { tableSort = e.target.value; renderBinsTable(); });
+    renderBinsTable();
     const expBtn = container.querySelector('#export-bins-csv');
     if (expBtn) {
       expBtn.addEventListener('click', () => {
+        const sortedForCsv = allBins.slice().sort((a, b) => b.crashes - a.crashes);
         const csv = ['start_km,end_km,crashes,severe,severe_rate,severe_rate_low95,above_corridor_severe_rate']
-          .concat(binsSorted.map((b) => `${b.start_km},${b.end_km},${b.crashes},${b.severe},${b.severe_rate.toFixed(4)},${b.severe_rate_low95.toFixed(4)},${b.above_corridor_severe_rate}`))
+          .concat(sortedForCsv.map((b) => `${b.start_km},${b.end_km},${b.crashes},${b.severe},${b.severe_rate.toFixed(4)},${b.severe_rate_low95.toFixed(4)},${b.above_corridor_severe_rate}`))
           .join('\n');
         downloadTextFile(`citypulse_hotspots_bins_${currentHw}.csv`, csv);
         showToast('1-km hotspot bins CSV downloaded');
@@ -350,7 +413,8 @@ export async function renderStretches(container) {
     const cs = hsData.corridor_summary || {};
     container.querySelector('#sum-crashes').textContent = cs.crashes != null ? Number(cs.crashes).toLocaleString() : '—';
     container.querySelector('#sum-severe').textContent = cs.severe_rate != null ? `${(Number(cs.severe_rate) * 100).toFixed(1)}%` : '—';
-    container.querySelector('#sum-years').textContent = `${hsData.section} (${cs.active_1km_bins ?? hsData.bins.length} active 1-km bins · 2013–2018)`;
+    const spanTxt = cs.min_km != null && cs.max_km != null ? `km ${Math.floor(cs.min_km)}–${Math.ceil(cs.max_km)} · ` : '';
+    container.querySelector('#sum-years').textContent = `${hsData.section} (${spanTxt}${cs.active_1km_bins ?? hsData.bins.length} active 1-km bins · 2013–2018)`;
 
     renderStripChart(hsData);
     renderStretchCards(hsData);

@@ -84,7 +84,12 @@ def run(csv_path=CRASH_CSV, out_dir=ARTIFACTS, save_model=True) -> dict:
     if fatal_train >= 10 and yb_te.sum() >= 1:
         bin_board = sv.select_model(["logreg", "random_forest", "hist_gbm", "lightgbm", "voting_ensemble"], cats, nums, Xtr, yb_tr)
         bin_best = bin_board[0]
-        cal_est = lambda: CalibratedClassifierCV(sv.make_model(bin_best["model"], cats, nums, bin_best["params"]), method="sigmoid", cv=3)
+        # Shuffle calibration folds so corridor-ordered rows (NH-9 then NH-2) are represented in every fold.
+        cal_est = lambda: CalibratedClassifierCV(
+            sv.make_model(bin_best["model"], cats, nums, bin_best["params"]),
+            method="sigmoid",
+            cv=StratifiedKFold(n_splits=3, shuffle=True, random_state=SEED),
+        )
         yb_tr_arr = np.asarray(yb_tr, dtype=int)
         raw_m = sv.make_model(bin_best["model"], cats, nums, bin_best["params"]).fit(Xtr, yb_tr_arr)
         cal = cal_est().fit(Xtr, yb_tr_arr)
@@ -113,6 +118,7 @@ def run(csv_path=CRASH_CSV, out_dir=ARTIFACTS, save_model=True) -> dict:
         risk.update({
             "selected_binary_model": {"model": bin_best["model"], "params": bin_best["params"],
                                       "cv_macro_f1_mean": bin_best["cv_macro_f1_mean"]},
+            "binary_leaderboard_train_cv": bin_board[:6],
             "brier_uncalibrated": float(brier_score_loss(yb_te, p_raw)),
             "brier_sigmoid_calibrated": brier_cal,
             "brier_sigmoid_calibrated_ci95_row_bootstrap": brier_cal_ci,
@@ -241,7 +247,7 @@ def refit_crash_bundle(csv_path=CRASH_CSV, out_dir=ARTIFACTS, force: bool = Fals
     cal = CalibratedClassifierCV(
         sv.make_model(bin_sel["model"], cats, nums, bin_sel["params"]),
         method="sigmoid",
-        cv=3,
+        cv=StratifiedKFold(n_splits=3, shuffle=True, random_state=SEED),
     ).fit(Xtr, yb_tr_arr)
     _clamp_single_thread(cal)
 

@@ -8,25 +8,40 @@ import {
   onExpertChange,
   renderUnavailableCard,
   replaceQueryParams,
+  showToast,
 } from '../core.js';
 
-const GLOSSARY = [
-  { term: '1-hour-ahead forecast', def: 'Predicting travel time 60 minutes after the latest observed reading.' },
-  { term: 'Persistence baseline', def: 'Simple rule assuming next hour takes the exact same time as this hour.' },
-  { term: 'Delay index', def: 'Ratio of predicted travel time to a route’s free-flow baseline travel time.' },
-  { term: 'Likely range (90% interval)', def: 'Band calibrated on validation errors expected to contain 9 out of 10 real travel-time outcomes.' },
-  { term: 'Calibrated probability', def: 'Adjusted risk percentage that matches how often crashes were actually fatal in unseen test data.' },
-  { term: 'Screening threshold', def: 'Priority alert cut-off (7.7%) tuned on training out-of-fold predictions to catch most fatal crashes.' },
-  { term: 'Fatal recall', def: 'Share of actual fatal crashes flagged above the screening threshold (59 of 91 = 64.8%).' },
-  { term: 'Precision', def: 'Share of flagged crashes that actually turn out fatal (about 1 in 6, or 16.8%).' },
-  { term: 'Lift', def: 'How much better the screener catches fatal crashes compared with random flagging (1.85×).' },
-  { term: 'Post-crash triage', def: 'Screening severity using facts known only after a crash is reported (crash type and vehicles involved).' },
-  { term: 'Chainage (km milestone)', def: '1-D distance marker along a national highway, used because the public dataset has no GPS coordinates.' },
-  { term: 'Severe crash', def: 'Crash resulting in either a fatal or grievous injury.' },
-  { term: 'Multiple-testing / False discovery', def: 'Statistical correction (Benjamini–Hochberg FDR) preventing random spikes across many 1-km stretches from looking confirmed.' },
-  { term: 'SHAP factor', def: 'Contribution of one input feature pushing a specific estimate up or down relative to the average (not causation).' },
-  { term: 'Rolling-origin validation', def: 'Testing forecasts strictly forward in time across multiple past windows so no future readings leak.' },
-];
+function buildGlossary(fr) {
+  const thrTxt = fr?.alert_threshold_from_train_oof_f2 != null
+    ? `${(Number(fr.alert_threshold_from_train_oof_f2) * 100).toFixed(1)}%`
+    : '7.5%';
+  const recTxt = fr?.alert_recall
+    ? `${fr.alert_recall.k} of ${fr.alert_recall.n} = ${(Number(fr.alert_recall.value) * 100).toFixed(1)}%`
+    : '65%';
+  const precTxt = fr?.alert_precision?.value != null
+    ? `${(Number(fr.alert_precision.value) * 100).toFixed(1)}%`
+    : '16%';
+  const liftTxt = fr?.alert_lift_over_random != null
+    ? `${Number(fr.alert_lift_over_random).toFixed(2)}×`
+    : '1.7×';
+  return [
+    { term: '1-hour-ahead forecast', def: 'Predicting travel time 60 minutes after the latest observed reading.' },
+    { term: 'Persistence baseline', def: 'Simple rule assuming next hour takes the exact same time as this hour.' },
+    { term: 'Delay index', def: 'Ratio of predicted travel time to a route’s free-flow baseline travel time.' },
+    { term: 'Likely range (90% interval)', def: 'Band calibrated on validation errors expected to contain 9 out of 10 real travel-time outcomes.' },
+    { term: 'Calibrated probability', def: 'Adjusted risk percentage that matches how often crashes were actually fatal in unseen test data.' },
+    { term: 'Screening threshold', def: `Priority alert cut-off (${thrTxt}) tuned on training out-of-fold predictions to catch most fatal crashes.` },
+    { term: 'Fatal recall', def: `Share of actual fatal crashes flagged above the screening threshold (${recTxt}).` },
+    { term: 'Precision', def: `Share of flagged crashes that actually turn out fatal (${precTxt}).` },
+    { term: 'Lift', def: `How much better the screener catches fatal crashes compared with random flagging (${liftTxt}).` },
+    { term: 'Post-crash triage', def: 'Screening severity using facts known only after a crash is reported (crash type and vehicles involved).' },
+    { term: 'Chainage (km milestone)', def: '1-D distance marker along a national highway, used because the public dataset has no GPS coordinates.' },
+    { term: 'Severe crash', def: 'Crash resulting in either a fatal or grievous injury.' },
+    { term: 'Multiple-testing / False discovery', def: 'Statistical correction (Benjamini–Hochberg FDR) preventing random spikes across many 1-km stretches from looking confirmed.' },
+    { term: 'SHAP factor', def: 'Contribution of one input feature pushing a specific estimate up or down relative to the average (not causation).' },
+    { term: 'Rolling-origin validation', def: 'Testing forecasts strictly forward in time across multiple past windows so no future readings leak.' },
+  ];
+}
 
 export async function renderHelp(container) {
   document.title = 'CityPulse — Help & Trust';
@@ -43,6 +58,7 @@ export async function renderHelp(container) {
   const t = summary.traffic || null;
   const c = summary.crash || null;
   const fr = c?.fatal_risk || null;
+  const GLOSSARY = buildGlossary(fr);
 
   const servedKey = t?.served_model || 'lightgbm_l1_cat';
   const tTest = t?.final_test?.[servedKey];
@@ -51,6 +67,16 @@ export async function renderHelp(container) {
   const pctBeatsPers = tTest?.mae != null && tPers?.mae ? Math.round(((tPers.mae - tTest.mae) / tPers.mae) * 100) : 49;
   const covRaw = t?.interval_90pct?.empirical_coverage_on_test ?? t?.interval_90pct?.empirical_coverage;
   const covPct = covRaw != null ? (Number(covRaw) * 100).toFixed(1) : '90.5';
+  const tStart = t?.data_quality?.first_timestamp ? String(t.data_quality.first_timestamp).slice(0, 10) : '2025-09-25';
+  const tEnd = t?.data_quality?.last_timestamp ? String(t.data_quality.last_timestamp).slice(0, 10) : '2026-12-02';
+  const wxMissPct = t?.data_quality?.weather_missing_share != null
+    ? `${Math.round(Number(t.data_quality.weather_missing_share) * 100)}%`
+    : '71%';
+  const crashRowsClean = c?.prepare?.rows_with_valid_severity != null
+    ? Number(c.prepare.rows_with_valid_severity).toLocaleString()
+    : '3,253';
+  const precVal = fr?.alert_precision?.value != null ? (Number(fr.alert_precision.value) * 100).toFixed(1) : '16.8';
+  const precRatio = fr?.alert_precision?.value > 0 ? Math.max(1, Math.round(1 / Number(fr.alert_precision.value))) : 6;
 
   const recallRaw = fr?.alert_recall?.value ?? fr?.alert_recall?.rate;
   const recallPct = recallRaw != null ? Math.round(Number(recallRaw) * 100) : 65;
@@ -58,7 +84,7 @@ export async function renderHelp(container) {
   const flagShare = fr?.alert_rate_share_of_test != null ? Math.round(Number(fr.alert_rate_share_of_test) * 100) : 35;
   const liftVal = fr?.alert_lift_over_random != null ? Number(fr.alert_lift_over_random).toFixed(2) : '1.85';
   const ctxRecallRaw = c?.models?.context_only?.time_holdout?.fatal_recall?.value;
-  const ctxRecall = ctxRecallRaw != null ? (Number(ctxRecallRaw) * 100).toFixed(1) : '7.7';
+  const ctxRecall = ctxRecallRaw != null ? (Number(ctxRecallRaw) * 100).toFixed(1) : '8.8';
 
   const params = getQueryParams();
   let activeTab = params.get('tab') || 'scorecards';
@@ -112,7 +138,7 @@ export async function renderHelp(container) {
             </div>
             <ul class="flex flex-col gap-gutter-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
               <li>• Flags <strong class="font-semibold text-light-on-surface dark:text-dark-on-surface">${flagShare}%</strong> of reported crashes for priority screening, catching <strong class="font-semibold text-light-on-surface dark:text-dark-on-surface">${recallPct}%</strong> of fatal crashes (${escapeHtml(recallCounts)}, <strong class="font-semibold text-light-on-surface dark:text-dark-on-surface">${liftVal}×</strong> better than random).</li>
-              <li>• About <strong class="font-semibold text-light-on-surface dark:text-dark-on-surface">1 in 6</strong> flagged crashes turns out fatal — useful as a triage aid, never a standalone diagnosis.</li>
+              <li>• About <strong class="font-semibold text-light-on-surface dark:text-dark-on-surface">1 in ${precRatio}</strong> flagged crashes (${precVal}%) turns out fatal — useful as a triage aid, never a standalone diagnosis.</li>
             </ul>
             <div class="rounded-md bg-status-mid-soft text-on-status-mid-soft p-gutter-md font-body text-body-sm">
               <strong class="font-semibold">Why post-crash only:</strong> Pre-crash road &amp; weather context alone achieves only <strong>${ctxRecall}%</strong> fatal recall.
@@ -152,14 +178,14 @@ export async function renderHelp(container) {
             <tbody class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
               <tr class="border-b border-light-outline-variant dark:border-dark-outline-variant">
                 <td class="py-gutter-md px-gutter-lg font-semibold">Bangalore City Travel Times</td>
-                <td class="py-gutter-md px-gutter-lg tabular-nums">2025-09-25 to 2026-12-02 · 13 routes</td>
+                <td class="py-gutter-md px-gutter-lg tabular-nums">${escapeHtml(tStart)} to ${escapeHtml(tEnd)} · ${summary.n_routes || 13} routes</td>
                 <td class="py-gutter-md px-gutter-lg"><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="underline text-light-primary dark:text-dark-primary">CC BY 4.0 ↗</a></td>
-                <td class="py-gutter-md px-gutter-lg">Whole-minute Google Maps estimates; one city; not live traffic feeds</td>
+                <td class="py-gutter-md px-gutter-lg">Whole-minute Google Maps estimates; one city; weather missing in ${escapeHtml(wxMissPct)} of rows (excluded after CV ablation); not live feeds</td>
                 <td class="py-gutter-md px-gutter-lg"><a href="https://github.com/thecont1/traffic-monitor-lizard/tree/fcdb9001d352b720491388d8c7b0cc2204f343f5" target="_blank" rel="noopener noreferrer" class="underline text-light-primary dark:text-dark-primary">GitHub (pinned) ↗</a></td>
               </tr>
               <tr>
                 <td class="py-gutter-md px-gutter-lg font-semibold">Indian Highway Crash Records (NH-9 &amp; NH-2)</td>
-                <td class="py-gutter-md px-gutter-lg tabular-nums">2013–2018 · 3,249 cleaned rows</td>
+                <td class="py-gutter-md px-gutter-lg tabular-nums">2013–2018 · ${escapeHtml(crashRowsClean)} valid-severity rows</td>
                 <td class="py-gutter-md px-gutter-lg"><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="underline text-light-primary dark:text-dark-primary">CC BY 4.0 ↗</a></td>
                 <td class="py-gutter-md px-gutter-lg">No GPS coordinates (chainage km only); two highway sections; some codes undocumented</td>
                 <td class="py-gutter-md px-gutter-lg whitespace-nowrap">
@@ -212,6 +238,34 @@ export async function renderHelp(container) {
 
         ${(health.missing_artifacts || []).length ? `<div class="rounded-md bg-status-mid-soft text-on-status-mid-soft p-gutter-md font-body text-body-sm">Missing artifact files: ${(health.missing_artifacts || []).map(escapeHtml).join(', ')}</div>` : ''}
 
+        <article class="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <h3 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Artifact inventory &amp; timestamps</h3>
+            <button id="restore-guide-btn" type="button" class="px-gutter-md py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-primary-container dark:hover:bg-dark-primary-container">
+              Restore Home “How It Works” guide
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse font-mono text-mono-sm tabular-nums">
+              <thead>
+                <tr class="bg-light-surface-container-low dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant">
+                  <th class="p-2">Artifact file</th><th class="p-2">Status</th><th class="p-2">Size</th><th class="p-2">Last updated (UTC)</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${Object.entries(health.artifact_details || {}).map(([fname, info]) => `
+                  <tr class="border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+                    <td class="p-2">${escapeHtml(fname)}</td>
+                    <td class="p-2">${info.exists ? 'Ready' : 'Missing'}</td>
+                    <td class="p-2">${info.size_kb != null ? `${Number(info.size_kb).toFixed(1)} KB` : '—'}</td>
+                    <td class="p-2">${escapeHtml(info.updated_at || '—')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </article>
+
         <div class="expert-only ${expertCls} rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-sm">
           <h3 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Verification &amp; training CLI commands</h3>
           <div class="flex flex-col gap-gutter-xs font-mono text-mono-sm">
@@ -238,6 +292,34 @@ export async function renderHelp(container) {
             <p class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Untouched 8-week test block · n = ${nTestTraffic} forecasts · served winner selected on 4-fold dev rolling-origin CV</p>
           </div>
           <div id="val-traffic-table" class="overflow-x-auto"></div>
+          <div id="val-traffic-paired" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md font-mono text-mono-sm"></div>
+        </article>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+          <article class="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+            <div>
+              <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Partial-lag forecast accuracy (validation fold)</h2>
+              <p class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Empirical 90% residual intervals &amp; MAE used when custom forecasts supply &lt;168 hourly lags</p>
+            </div>
+            <div id="val-partial-lags" class="overflow-x-auto"></div>
+          </article>
+
+          <article class="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+            <div>
+              <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Weather feature ablation (4-fold dev CV)</h2>
+              <p class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Empirical test of adding origin-hour temp, humidity, AQI &amp; rain indicator</p>
+            </div>
+            <div id="val-weather-ablation" class="font-mono text-mono-sm"></div>
+          </article>
+        </div>
+
+        <article class="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+          <div>
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Crash severity: report-time vs. pre-crash context &amp; binary CV</h2>
+            <p class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Per-section latest-year hold-out (NH-9: 2018, NH-2: 2017) · n_train = ${c?.n_train ?? 2244}, n_test = ${c?.n_test ?? 1004}</p>
+          </div>
+          <div id="val-crash-compare" class="overflow-x-auto"></div>
+          <div id="val-crash-binary-cv" class="overflow-x-auto"></div>
         </article>
 
         <article class="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
@@ -331,6 +413,123 @@ export async function renderHelp(container) {
           </tbody>
         </table>
       `;
+      const pairedBox = container.querySelector('#val-traffic-paired');
+      const mServed = t.final_test?.[servedKey];
+      const mVsTyp = t.final_test_vs_typical_by_hour?.[servedKey];
+      if (pairedBox && mServed) {
+        const diffPers = mServed.mae_diff_vs_ref != null ? `${Number(mServed.mae_diff_vs_ref).toFixed(3)} min` : '—';
+        const ciPers = mServed.mae_diff_ci95 ? `${Number(mServed.mae_diff_ci95[0]).toFixed(3)} to ${Number(mServed.mae_diff_ci95[1]).toFixed(3)}` : '—';
+        const diffTyp = mVsTyp?.mae_diff_vs_ref != null ? `${Number(mVsTyp.mae_diff_vs_ref).toFixed(3)} min` : '—';
+        const ciTyp = mVsTyp?.mae_diff_ci95 ? `${Number(mVsTyp.mae_diff_ci95[0]).toFixed(3)} to ${Number(mVsTyp.mae_diff_ci95[1]).toFixed(3)}` : '—';
+        pairedBox.innerHTML = `
+          <div class="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-md flex flex-col gap-gutter-xs">
+            <span class="font-semibold text-light-on-surface dark:text-dark-on-surface">${escapeHtml(servedKey)} vs. persistence</span>
+            <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Paired MAE Δ: ${diffPers} (95% CI ${ciPers})</span>
+          </div>
+          <div class="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-md flex flex-col gap-gutter-xs">
+            <span class="font-semibold text-light-on-surface dark:text-dark-on-surface">${escapeHtml(servedKey)} vs. typical-by-hour</span>
+            <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Paired MAE Δ: ${diffTyp} (95% CI ${ciTyp})</span>
+          </div>
+        `;
+      }
+    }
+
+    // Partial-lag validation table
+    const plBox = container.querySelector('#val-partial-lags');
+    const plVal = t?.partial_lag_validation;
+    if (plBox && plVal && Object.keys(plVal).length) {
+      const plRows = Object.values(plVal).sort((a, b) => a.lags_supplied - b.lags_supplied);
+      plBox.innerHTML = `
+        <table class="w-full text-left border-collapse font-mono text-mono-sm tabular-nums">
+          <thead>
+            <tr class="bg-light-surface-container-low dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant">
+              <th class="p-2">Hourly lags</th><th class="p-2">Val MAE (min)</th><th class="p-2">90% residual offset (min)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${plRows.map((r) => `
+              <tr class="border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${r.lags_supplied >= 168 ? 'font-semibold' : ''}">
+                <td class="p-2">${r.lags_supplied}h${r.lags_supplied >= 168 ? ' (full)' : ''}</td>
+                <td class="p-2">${Number(r.val_mae).toFixed(3)}</td>
+                <td class="p-2">${Number(r.interval_90pct[0]).toFixed(2)} to +${Number(r.interval_90pct[1]).toFixed(2)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    } else if (plBox) {
+      plBox.innerHTML = '<p class="font-mono text-mono-sm text-light-on-surface-variant">Partial-lag table unavailable.</p>';
+    }
+
+    // Weather ablation audit
+    const wxBox = container.querySelector('#val-weather-ablation');
+    const wx = t?.weather_ablation;
+    if (wxBox && wx) {
+      wxBox.innerHTML = `
+        <div class="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-md flex flex-col gap-gutter-xs">
+          <span>Features tested: ${(wx.features_tested || []).map(escapeHtml).join(', ')}</span>
+          <span>Non-null coverage: dev ${(Number(wx.dev_non_null_share) * 100).toFixed(1)}% · test ${(Number(wx.test_non_null_share) * 100).toFixed(1)}%</span>
+          <span>4-fold CV MAE: without weather ${Number(wx.cv_mae_without_weather).toFixed(4)} min vs. with weather ${Number(wx.cv_mae_with_weather).toFixed(4)} min (Δ ${Number(wx.delta_mae_with_minus_without) >= 0 ? '+' : ''}${Number(wx.delta_mae_with_minus_without).toFixed(4)} min)</span>
+          <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(wx.decision_note || '')}</span>
+        </div>
+      `;
+    } else if (wxBox) {
+      wxBox.innerHTML = '<p class="text-light-on-surface-variant">Weather ablation unavailable.</p>';
+    }
+
+    // Crash report-time vs context-only comparison + binary CV leaderboard
+    const ccBox = container.querySelector('#val-crash-compare');
+    if (ccBox && c?.models) {
+      const entries = [
+        ['Report-time (post-crash triage)', c.models.report_time],
+        ['Context-only (pre-crash ablation)', c.models.context_only],
+      ].filter(([, m]) => m);
+      ccBox.innerHTML = `
+        <table class="w-full text-left border-collapse font-mono text-mono-sm tabular-nums">
+          <thead>
+            <tr class="bg-light-surface-container-low dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant">
+              <th class="p-2">Feature set</th><th class="p-2">Selected 3-class model</th><th class="p-2">Train CV F1</th><th class="p-2">Hold-out F1 (95% CI)</th><th class="p-2">Fatal recall</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${entries.map(([lbl, m]) => {
+              const th = m.time_holdout || {};
+              const rec = th.fatal_recall || {};
+              return `<tr class="border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+                <td class="p-2 font-semibold">${escapeHtml(lbl)}</td>
+                <td class="p-2">${escapeHtml(m.selected?.model || '—')}</td>
+                <td class="p-2">${m.random_cv_macro_f1_on_train != null ? Number(m.random_cv_macro_f1_on_train).toFixed(3) : '—'}</td>
+                <td class="p-2">${th.macro_f1 != null ? Number(th.macro_f1).toFixed(3) : '—'} ${th.macro_f1_ci95_row_bootstrap ? `(${Number(th.macro_f1_ci95_row_bootstrap[0]).toFixed(3)}–${Number(th.macro_f1_ci95_row_bootstrap[1]).toFixed(3)})` : ''}</td>
+                <td class="p-2">${rec.k != null ? `${rec.k}/${rec.n} (${(Number(rec.value) * 100).toFixed(1)}%)` : '—'}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    const binBox = container.querySelector('#val-crash-binary-cv');
+    const binBoard = fr?.binary_leaderboard_train_cv || [];
+    if (binBox && binBoard.length) {
+      binBox.innerHTML = `
+        <p class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mb-1">Dedicated binary Fatal-risk model selection (repeated stratified CV on train):</p>
+        <table class="w-full text-left border-collapse font-mono text-mono-sm tabular-nums">
+          <thead>
+            <tr class="bg-light-surface-container-low dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant">
+              <th class="p-2">Candidate model</th><th class="p-2">CV Macro-F1</th><th class="p-2">Std</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${binBoard.map((r, idx) => `
+              <tr class="border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${idx === 0 ? 'bg-light-primary-container/50 dark:bg-dark-primary-container/50 font-semibold' : ''}">
+                <td class="p-2">${escapeHtml(r.model)}${idx === 0 ? ' (selected & calibrated)' : ''}</td>
+                <td class="p-2">${Number(r.cv_macro_f1_mean).toFixed(4)}</td>
+                <td class="p-2">±${Number(r.cv_macro_f1_std).toFixed(4)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
     }
 
     const svg = container.querySelector('#reliability-curve');
@@ -398,6 +597,11 @@ export async function renderHelp(container) {
     searchInput.value = '';
     replaceQueryParams({ tab: 'glossary', q: null });
     renderGlossary('');
+  });
+
+  container.querySelector('#restore-guide-btn')?.addEventListener('click', () => {
+    try { localStorage.removeItem('citypulse_strip_dismissed'); } catch { /* ignore */ }
+    showToast('“How It Works” guide restored on Home page');
   });
 
   container.querySelectorAll('.copy-cmd').forEach((btn) => {

@@ -36,11 +36,15 @@ def test_crash_global_and_local_shap_work_on_calibrated_models(tmp_path, kind, p
     cal = CalibratedClassifierCV(sv.make_model(kind, cats, nums, params), method="sigmoid", cv=2).fit(X, y)
 
     bg = X.iloc[:40]
-    g = explain.global_shap_crash(cal, X.iloc[:50], background=bg)
+    import warnings
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        g = explain.global_shap_crash(cal, X.iloc[:50], background=bg)
+        loc = explain.local_shap_crash(cal, X.iloc[[0]], top_k=4, background=bg)
+    shap_lgb_warns = [w for w in caught if "LightGBM binary classifier" in str(w.message)]
+    assert shap_lgb_warns == []
     assert set(g) == set(cats + nums)
     assert all(v >= 0.0 for v in g.values())
-
-    loc = explain.local_shap_crash(cal, X.iloc[[0]], top_k=4, background=bg)
     assert len(loc) == 4
     assert all(d_item["feature"] in set(cats + nums) for d_item in loc)
 

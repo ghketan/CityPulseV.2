@@ -13,6 +13,17 @@ CODEBOOK_SOURCE = (
     "Zenodo 10.5281/zenodo.7879331 (CC BY 4.0, authors' mapping for dataset 10.5281/zenodo.7773156)"
 )
 
+MONTH_NAMES: dict[int, str] = {
+    1: "January", 2: "February", 3: "March", 4: "April",
+    5: "May", 6: "June", 7: "July", 8: "August",
+    9: "September", 10: "October", 11: "November", 12: "December",
+}
+
+DAY_NAMES: dict[int, str] = {
+    0: "Monday", 1: "Tuesday", 2: "Wednesday", 3: "Thursday",
+    4: "Friday", 5: "Saturday", 6: "Sunday",
+}
+
 CRASH_COLUMN_LABELS: dict[str, str] = {
     "Accident_Location_A": "Area type",
     "Road_Feature_E": "Lane layout",
@@ -233,3 +244,27 @@ def is_documented_code(col: str, code: str) -> bool:
         return True
     table = CRASH_CODE_LABELS.get(col, {})
     return s in table or s.lower() in table
+
+
+def format_crash_feature_value(feat: str, raw_val: object) -> str:
+    """Format any crash feature value (categorical code or numeric field) into human-readable text."""
+    if raw_val is None:
+        return "Not recorded"
+    if feat in CRASH_CODE_LABELS:
+        return format_crash_value(feat, raw_val)
+    try:
+        num = float(raw_val)
+    except (TypeError, ValueError):
+        return str(raw_val)
+    if feat == "chainage_km":
+        return f"km {num:.1f}"
+    if feat == "hour":
+        return f"{round(num):02d}:00"
+    if feat == "month":
+        return MONTH_NAMES.get(round(num), str(round(num)))
+    if feat == "dow":
+        return DAY_NAMES.get(round(num), str(round(num)))
+    if feat == "Number_of_Vehicles":
+        n = round(num)
+        return f"{n} vehicle" if n == 1 else f"{n} vehicles"
+    return str(raw_val)

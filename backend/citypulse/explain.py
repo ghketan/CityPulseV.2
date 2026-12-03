@@ -110,13 +110,13 @@ def _pipeline_shap_matrix(
                 if hasattr(bg_raw, "toarray"):
                     bg_raw = bg_raw.toarray()
                 ex = shap.TreeExplainer(clf, data=bg_raw, model_output="probability")
-                sv = _extract_positive_class_shap(ex.shap_values(Xt_raw))
+                sv = _extract_positive_class_shap(ex(Xt_raw).values)
             except (ValueError, TypeError, RuntimeError, AttributeError, AssertionError):
                 ex = shap.TreeExplainer(clf)
-                sv = _extract_positive_class_shap(ex.shap_values(Xt))
+                sv = _extract_positive_class_shap(ex(Xt).values)
         else:
             ex = shap.TreeExplainer(clf)
-            sv = _extract_positive_class_shap(ex.shap_values(Xt))
+            sv = _extract_positive_class_shap(ex(Xt).values)
 
     return _aggregate_ohe_shap(sv, t_names, raw_features)
 

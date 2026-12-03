@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -96,6 +97,21 @@ def health_status(artifacts_dir: Path | None = None) -> dict[str, Any]:
     )
     core_keys = ("traffic_results", "traffic_model", "traffic_predictions", "routes", "crash_results", "crash_model")
     missing = [ARTIFACT_FILES[k] for k in core_keys if not present[k]]
+    artifact_details: dict[str, dict[str, Any]] = {}
+    for fname in ARTIFACT_FILES.values():
+        fp = base / fname
+        if fp.exists():
+            try:
+                st = fp.stat()
+                artifact_details[fname] = {
+                    "exists": True,
+                    "size_kb": round(st.st_size / 1024.0, 1),
+                    "updated_at": datetime.fromtimestamp(st.st_mtime, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                }
+            except OSError:
+                artifact_details[fname] = {"exists": True, "size_kb": None, "updated_at": None}
+        else:
+            artifact_details[fname] = {"exists": False, "size_kb": None, "updated_at": None}
     return {
         "artifacts_dir": str(base),
         "traffic_ready": traffic_ready,
@@ -104,6 +120,7 @@ def health_status(artifacts_dir: Path | None = None) -> dict[str, Any]:
         "served_traffic_model": served_traffic,
         "served_crash_model": served_crash,
         "missing_artifacts": missing,
+        "artifact_details": artifact_details,
     }
 
 
@@ -130,17 +147,42 @@ def risk_band(prob: float, threshold: float, prevalence: float | None = None) ->
     p = max(0.0, min(1.0, float(prob)))
     thr = max(1e-6, min(1.0, float(threshold)))
     high_cut = max(thr * 1.6, 0.14)
+    prev = float(prevalence) if prevalence is not None else None
     if p >= high_cut:
         level = "High"
         tone = "high"
+        display_label = "High risk"
     elif p >= thr:
         level = "Elevated"
         tone = "elevated"
+        # Distinguish recall-priority alerts that still sit below the highway average.
+        display_label = "Priority screen" if (prev is not None and p < prev) else "Elevated"
     else:
         level = "Low"
         tone = "low"
+        display_label = "Low"
+
     per_100 = round(p * 100)
-    base_per_100 = round(float(prevalence) * 100) if prevalence is not None else None
+    per_100_exact = round(p * 100.0, 1)
+    base_per_100 = round(prev * 100) if prev is not None else None
+    base_per_100_exact = round(prev * 100.0, 1) if prev is not None else None
+
+    if prev is None:
+        relative_to_average = None
+    elif p >= prev * 1.1:
+        relative_to_average = "above"
+    elif p >= prev * 0.85:
+        relative_to_average = "near"
+    else:
+        relative_to_average = "below"
+
+    threshold_note = None
+    if prev is not None and thr <= p < prev:
+        threshold_note = (
+            f"Flagged because {per_100_exact:.1f}% crosses the recall-focused screening cut-off "
+            f"({thr * 100:.1f}%), even though it remains near the {base_per_100_exact:.1f}% highway average."
+        )
+
     triage_action = (
         "Flag for priority emergency response screening."
         if p >= thr
@@ -148,10 +190,15 @@ def risk_band(prob: float, threshold: float, prevalence: float | None = None) ->
     )
     return {
         "level": level,
+        "display_label": display_label,
         "tone": tone,
         "probability": p,
         "per_100": per_100,
+        "per_100_exact": per_100_exact,
         "baseline_per_100": base_per_100,
+        "baseline_per_100_exact": base_per_100_exact,
+        "relative_to_average": relative_to_average,
+        "threshold_note": threshold_note,
         "alert": p >= thr,
         "threshold": thr,
         "high_cutoff": high_cut,
@@ -182,30 +229,44 @@ def explain_traffic_in_words(drivers: list[dict[str, Any]], max_items: int = 3) 
     return sentences
 
 
-def explain_crash_in_words(drivers: list[dict[str, Any]], max_items: int = 4) -> list[dict[str, str]]:
+def explain_crash_in_words(
+    drivers: list[dict[str, Any]],
+    max_items: int = 4,
+    fold_stability: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """Convert top crash SHAP drivers into plain-English up/down factor items using verified codebook labels."""
-    items: list[dict[str, str]] = []
+    stab_map: dict[str, dict[str, Any]] = {}
+    if isinstance(fold_stability, list):
+        for row in fold_stability:
+            if isinstance(row, dict) and "feature" in row:
+                stab_map[str(row["feature"])] = row
+
+    items: list[dict[str, Any]] = []
     for d in drivers[:max_items]:
         feat = str(d.get("feature", ""))
         impact = float(d.get("shap_impact", 0.0))
         col_label = codebook.crash_column_label(feat)
-        raw_val = d.get("value")
-        if feat in codebook.CRASH_CODE_LABELS:
-            val_label = codebook.format_crash_value(feat, raw_val)
-        elif feat == "chainage_km" and raw_val is not None:
-            val_label = f"km {float(raw_val):.1f}"
-        elif feat == "hour" and raw_val is not None:
-            val_label = f"{round(float(raw_val)):02d}:00"
-        elif feat == "Number_of_Vehicles" and raw_val is not None:
-            val_label = f"{round(float(raw_val))} vehicle(s)"
-        else:
-            val_label = "Not recorded" if raw_val is None else str(raw_val)
+        val_label = codebook.format_crash_feature_value(feat, d.get("value"))
         effect = "Raised risk" if impact >= 0 else "Lowered risk"
-        items.append({
+        srow = stab_map.get(feat)
+        top_k_folds = str(srow.get("top_k_folds", "")) if srow else None
+        is_stable = None
+        if top_k_folds and "/" in top_k_folds:
+            num_s, den_s = top_k_folds.split("/", 1)
+            try:
+                is_stable = int(num_s) == int(den_s)
+            except ValueError:
+                is_stable = None
+        item: dict[str, Any] = {
+            "feature": feat,
             "direction": "up" if impact >= 0 else "down",
             "effect": effect,
             "text": f"**{col_label}** ({val_label}) {effect.lower()} relative to an average crash.",
-        })
+        }
+        if top_k_folds is not None:
+            item["top_k_folds"] = top_k_folds
+            item["is_stable"] = is_stable
+        items.append(item)
     return items
 
 
@@ -228,7 +289,7 @@ def replay_traffic_moment(
     # Reconstruct past hourly actuals up to origin = target_time - horizon (1h).
     horizon = int(bundle.get("horizon", 1))
     origin = target_time - pd.Timedelta(hours=horizon)
-    prior = sub[sub["target_time"] <= origin].tail(max(24, lookback_hours))
+    prior = sub[sub["target_time"] <= origin].tail(max(168, lookback_hours))
     history = prior[["target_time", "target"]].rename(columns={"target_time": "time", "target": "minutes"})
 
     # Use stored served forecast if available for exact replay consistency; also run local SHAP via predict.
@@ -260,6 +321,7 @@ def replay_traffic_moment(
         "delay_index": delay,
         "status": status_name,
         "history": history.tail(lookback_hours).reset_index(drop=True),
+        "recent_durations_168h": [round(v, 1) for v in recent_vals[-168:]],
         "drivers": live_out["drivers"],
         "why_sentences": explain_traffic_in_words(live_out["drivers"]),
     }
