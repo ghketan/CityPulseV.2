@@ -55,6 +55,25 @@ def test_crash_global_and_local_shap_work_on_calibrated_models(tmp_path, kind, p
         assert all(row["top_k_folds"].endswith("/2") for row in stab)
 
 
+def test_calibrated_crash_shap_sums_to_calibrated_probability(tmp_path):
+    """Calibrated SHAP contributions must explain the calibrated classifier output (base + sum == p_cal)."""
+    p = tmp_path / "syn_cal.csv"
+    make_synthetic_crash(250).to_csv(p, index=False)
+    d, _ = cd.prepare(cd.load(p))
+    cats, nums = sv.feature_columns(d, "report_time")
+    X = sv.design(d, cats, nums)
+    y = np.asarray(d["severity_code"] == "1", dtype=int)
+    cal = CalibratedClassifierCV(sv.make_model("voting_ensemble", cats, nums, {"weights": [1, 1, 1]}), method="sigmoid", cv=2).fit(X, y)
+
+    bg = X.iloc[:30]
+    row = X.iloc[[5]]
+    p_cal = float(cal.predict_proba(row)[0, 1])
+    base = explain.crash_shap_base_probability(cal, bg, max_bg=40)
+    assert base is not None
+    all_drivers = explain.local_shap_crash(cal, row, top_k=len(cats + nums), background=bg)
+    assert base + sum(item["shap_impact"] for item in all_drivers) == pytest.approx(p_cal, abs=1e-3)
+
+
 def test_traffic_global_and_local_shap():
     rng = np.random.default_rng(0)
     f1 = rng.normal(0, 1, 80)

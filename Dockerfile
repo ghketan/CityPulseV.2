@@ -31,7 +31,7 @@ USER appuser
 # Refit crash severity bundle natively on Linux if cross-OS sklearn tree pickle ABI differs,
 # then verify both joblib models load cleanly before finalizing the image.
 RUN python -m citypulse.train_crash --refit-only --download-if-missing && \
-    python -c "import joblib; t=joblib.load('artifacts/traffic_model.joblib'); c=joblib.load('artifacts/severity_model.joblib'); assert t and c; print('Verified traffic + crash models on Linux')"
+    python -c "from citypulse import service; h = service.health_status(); assert h['all_ready'], h; print('Verified traffic + crash artifacts on Linux')"
 
 EXPOSE 10000
 

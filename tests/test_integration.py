@@ -1,6 +1,8 @@
 """End-to-end backend service & codebook contract tests (ready for any frontend client)."""
 from __future__ import annotations
 
+import joblib
+import pandas as pd
 import pytest
 from citypulse import codebook, predict, service
 from citypulse.paths import ARTIFACTS
@@ -17,7 +19,23 @@ def test_service_health_reports_missing_artifacts_in_empty_dir(tmp_path):
     assert st["crash_ready"] is False
     assert st["all_ready"] is False
     assert set(st["missing_artifacts"]) <= set(service.ARTIFACT_FILES.values())
-    assert len(st["missing_artifacts"]) == 6
+    assert len(st["missing_artifacts"]) == len(service.CORE_TRAFFIC_KEYS) + len(service.CORE_CRASH_KEYS)
+    assert service.ARTIFACT_FILES["traffic_profile"] in st["missing_artifacts"]
+
+
+def test_service_health_rejects_empty_model_bundle_and_missing_profile(tmp_path):
+    (tmp_path / "traffic_results.json").write_text('{"served_model": "lgb", "final_test": {}}', encoding="utf-8")
+    joblib.dump({}, tmp_path / "traffic_model.joblib")
+    (tmp_path / "traffic_test_predictions.csv").write_text(
+        "route_code,origin,target_time,target\nR1,2026-11-01 10:00:00,2026-11-01 11:00:00,20\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "routes.csv").write_text("route_code,label_short,label_full\nR1,Short,Full\n", encoding="utf-8")
+    st = service.health_status(artifacts_dir=tmp_path)
+    assert st["traffic_ready"] is False
+    assert st["all_ready"] is False
+    assert "traffic_model.joblib" in st["invalid_artifacts"]
+    assert "traffic_profile.csv" in st["missing_artifacts"]
 
 
 def test_corridor_specs_and_hotspot_filenames():
@@ -79,7 +97,11 @@ def test_end_to_end_backend_service_on_real_artifacts():
     routes = service.load_csv(service.artifact_path(service.ARTIFACT_FILES["routes"]))
     preds = service.load_csv(
         service.artifact_path(service.ARTIFACT_FILES["traffic_predictions"]),
-        parse_dates=("target_time",),
+        parse_dates=("origin", "target_time"),
+    )
+    hist_df = service.load_csv(
+        service.artifact_path(service.ARTIFACT_FILES["traffic_replay_history"]),
+        parse_dates=("hour", "obs_ts"),
     )
     assert t_bundle is not None and routes is not None and preds is not None
     route_code = t_bundle["routes"][0]
@@ -90,9 +112,20 @@ def test_end_to_end_backend_service_on_real_artifacts():
 
     clean = preds.dropna(subset=["target_time"])
     route_preds = clean.loc[clean["route_code"] == route_code].sort_values(by="target_time")
-    rep = service.replay_traffic_moment(t_bundle, preds, route_code, route_preds["target_time"].iloc[-5], dist)
-    assert rep["predicted_minutes"] > 0 and rep["actual_minutes"] > 0
-    assert len(rep["why_sentences"]) >= 1
+    # Strict causal cutoff on saved holdout predictions: target_time >= origin + 1h
+    assert bool((route_preds["target_time"] >= route_preds["origin"] + pd.Timedelta(hours=1)).all())
+
+    # Check BOTH the earliest and a late replay point: forecast and explanation come from the exact same feature row.
+    for idx_pos in (0, -5):
+        row = route_preds.iloc[idx_pos]
+        rep = service.replay_traffic_moment(
+            t_bundle, preds, route_code, row["target_time"], dist, history_df=hist_df
+        )
+        assert rep["predicted_minutes"] == pytest.approx(float(row["served"]), abs=1e-6)
+        assert rep["actual_minutes"] > 0
+        assert len(rep["why_sentences"]) >= 1
+        assert len(rep["drivers"]) >= 1
+        assert len(rep["recent_durations_168h"]) >= 2
 
     c_bundle = service.load_joblib(service.artifact_path(service.ARTIFACT_FILES["crash_model"]))
     assert c_bundle is not None

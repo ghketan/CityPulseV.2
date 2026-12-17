@@ -79,6 +79,17 @@ def test_forecast_returns_sensible_output_and_drivers(traffic_bundle):
     assert full["lag_tier"] == "full_168h"
     assert full["partial_lag_warning"] is None
 
+    # Gap markers and explicit IST/UTC timezone offsets must work identically to naive IST
+    assert predict.parse_durations_input("28, na, 32") == [28.0, None, 32.0]
+    g_naive = predict.forecast_traffic(traffic_bundle, r, [28.0, None, 32.0], "2026-12-01 10:00", 10.0)
+    g_ist = predict.forecast_traffic(traffic_bundle, r, [28.0, None, 32.0], "2026-12-01T10:00:00+05:30", 10.0)
+    g_utc = predict.forecast_traffic(traffic_bundle, r, [28.0, None, 32.0], "2026-12-01T04:30:00Z", 10.0)
+    assert g_naive["predicted_minutes"] == pytest.approx(g_ist["predicted_minutes"], abs=1e-9)
+    assert g_naive["predicted_minutes"] == pytest.approx(g_utc["predicted_minutes"], abs=1e-9)
+    assert g_naive["n_observed_readings"] == 2
+    with pytest.raises(ValueError, match="most recent"):
+        predict.forecast_traffic(traffic_bundle, r, [28.0, 30.0, None], "2026-12-01 10:00", 10.0)
+
 
 @needs_traffic_model
 def test_forecast_rejects_route_inconsistent_distance(traffic_bundle):

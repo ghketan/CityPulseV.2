@@ -43,16 +43,20 @@ function buildGlossary(fr) {
   ];
 }
 
-export async function renderHelp(container) {
+export async function renderHelp(container, ctx = {}) {
+  const isStale = ctx.isStale || (() => false);
+  const signal = ctx.signal;
   document.title = 'CityPulse — Help & Trust';
 
   let summary = null;
   try {
-    summary = await apiGet('/api/v1/summary');
+    summary = await apiGet('/api/v1/summary', { signal });
   } catch (err) {
+    if (err?.name === 'AbortError' || isStale()) return;
     container.innerHTML = renderUnavailableCard('Could not load system summary', err.message);
     return;
   }
+  if (isStale()) return;
 
   const health = summary.health || {};
   const t = summary.traffic || null;
@@ -237,6 +241,7 @@ export async function renderHelp(container) {
         </div>
 
         ${(health.missing_artifacts || []).length ? `<div class="rounded-md bg-status-mid-soft text-on-status-mid-soft p-gutter-md font-body text-body-sm">Missing artifact files: ${(health.missing_artifacts || []).map(escapeHtml).join(', ')}</div>` : ''}
+        ${(health.invalid_artifacts || []).length ? `<div class="rounded-md bg-status-high-soft text-on-status-high-soft p-gutter-md font-body text-body-sm">Invalid artifact files: ${(health.invalid_artifacts || []).map(escapeHtml).join(', ')}</div>` : ''}
 
         <article class="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
           <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
@@ -256,7 +261,7 @@ export async function renderHelp(container) {
                 ${Object.entries(health.artifact_details || {}).map(([fname, info]) => `
                   <tr class="border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
                     <td class="p-2">${escapeHtml(fname)}</td>
-                    <td class="p-2">${info.exists ? 'Ready' : 'Missing'}</td>
+                    <td class="p-2">${info.valid ? 'Ready' : (info.exists ? 'Invalid' : 'Missing')}</td>
                     <td class="p-2">${info.size_kb != null ? `${Number(info.size_kb).toFixed(1)} KB` : '—'}</td>
                     <td class="p-2">${escapeHtml(info.updated_at || '—')}</td>
                   </tr>

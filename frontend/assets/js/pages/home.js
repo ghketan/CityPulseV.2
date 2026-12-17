@@ -1,19 +1,23 @@
 // Page 1: Home (/) — Stitch design powered by live /api/v1/summary metrics.
 import { AppState, apiGet, escapeHtml, renderUnavailableCard } from '../core.js';
 
-export async function renderHome(container) {
+export async function renderHome(container, ctx = {}) {
+  const isStale = ctx.isStale || (() => false);
+  const signal = ctx.signal;
   document.title = 'CityPulse — Home';
 
   let summary = null;
   try {
-    summary = await apiGet('/api/v1/summary');
+    summary = await apiGet('/api/v1/summary', { signal });
   } catch (err) {
+    if (err?.name === 'AbortError' || isStale()) return;
     container.innerHTML = renderUnavailableCard(
       'Could not reach CityPulse backend',
       err.message || 'The local API server did not respond.'
     );
     return;
   }
+  if (isStale()) return;
 
   const health = summary.health || {};
   const t = summary.traffic || null;

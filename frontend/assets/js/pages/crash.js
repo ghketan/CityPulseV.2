@@ -16,19 +16,23 @@ import {
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-export async function renderCrashTriage(container) {
+export async function renderCrashTriage(container, ctx = {}) {
+  const isStale = ctx.isStale || (() => false);
+  const signal = ctx.signal;
   document.title = 'CityPulse — Crash Triage: How serious could a reported crash be?';
 
   let meta = null;
   try {
-    meta = await apiGet('/api/v1/crash/metadata');
+    meta = await apiGet('/api/v1/crash/metadata', { signal });
   } catch (err) {
+    if (err?.name === 'AbortError' || isStale()) return;
     container.innerHTML = renderUnavailableCard(
       'Crash triage model unavailable',
       err.message || 'Run `python -m citypulse.train_crash` to generate crash model artifacts.'
     );
     return;
   }
+  if (isStale()) return;
 
   const corridors = meta.corridors || [];
   const presets = meta.presets || [];
@@ -78,6 +82,8 @@ export async function renderCrashTriage(container) {
   let lastScore = null;
   let prevBand = null;
   let debounceTimer = null;
+  let scoreReqSeq = 0;
+  signal?.addEventListener('abort', () => clearTimeout(debounceTimer), { once: true });
   const expertCls = AppState.expert ? '' : 'hidden';
 
   function renderOptions(col, selectedCode) {
@@ -368,7 +374,8 @@ export async function renderCrashTriage(container) {
             </div>
 
             <div class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
-              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Probability-space local TreeSHAP</span>
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Calibrated probability-space local SHAP (percentage points)</span>
+              <span id="crash-shap-base-note" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"></span>
               <div id="crash-shap-bars" class="flex flex-col gap-gutter-xs"></div>
             </div>
 
@@ -491,12 +498,15 @@ export async function renderCrashTriage(container) {
   }
 
   async function scoreNow(announce = false) {
+    if (isStale()) return;
+    const reqId = ++scoreReqSeq;
     updateUndocumentedWarning();
     const riskCard = container.querySelector('#risk-card');
     riskCard.style.opacity = '0.7';
     const inputs = collectInputs();
     try {
-      const d = await apiPost('/api/v1/crash/score', inputs);
+      const d = await apiPost('/api/v1/crash/score', inputs, { signal });
+      if (isStale() || reqId !== scoreReqSeq) return;
       lastScore = { inputs, result: d };
       riskCard.style.opacity = '1';
 
@@ -589,6 +599,12 @@ export async function renderCrashTriage(container) {
       container.querySelector('#exp-cls-grievous').textContent = s3.Grievous != null ? `${(s3.Grievous * 100).toFixed(1)}%` : '—';
       container.querySelector('#exp-cls-minor').textContent = s3['Minor/none'] != null ? `${(s3['Minor/none'] * 100).toFixed(1)}%` : '—';
 
+      const shapBaseEl = container.querySelector('#crash-shap-base-note');
+      if (shapBaseEl) {
+        shapBaseEl.textContent = d.shap_base_probability != null
+          ? `Baseline calibrated risk ${(Number(d.shap_base_probability) * 100).toFixed(1)}% -> scored ${pct}% (all contributions sum to ${(prob * 100 - Number(d.shap_base_probability) * 100).toFixed(1)}pp)`
+          : '';
+      }
       const shapBox = container.querySelector('#crash-shap-bars');
       const drvs = d.drivers || [];
       const maxAbs = Math.max(0.01, ...drvs.map((x) => Math.abs(x.shap_impact)));
@@ -630,6 +646,7 @@ export async function renderCrashTriage(container) {
 
       if (announce) showToast('Crash risk assessment updated');
     } catch (err) {
+      if (err?.name === 'AbortError' || isStale() || reqId !== scoreReqSeq) return;
       riskCard.style.opacity = '1';
       showToast(err.message || 'Could not score crash inputs');
     }

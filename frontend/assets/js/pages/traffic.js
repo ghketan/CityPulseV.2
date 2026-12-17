@@ -25,19 +25,23 @@ const MODEL_COLORS = {
   lightgbm: '#695D46',
 };
 
-export async function renderTraffic(container) {
+export async function renderTraffic(container, ctx = {}) {
+  const isStale = ctx.isStale || (() => false);
+  const signal = ctx.signal;
   document.title = 'CityPulse — Traffic: Will my route be slow?';
 
   let routesData = null;
   try {
-    routesData = await apiGet('/api/v1/traffic/routes');
+    routesData = await apiGet('/api/v1/traffic/routes', { signal });
   } catch (err) {
+    if (err?.name === 'AbortError' || isStale()) return;
     container.innerHTML = renderUnavailableCard(
       'Traffic forecast unavailable',
       err.message || 'Traffic artifacts are not ready yet.'
     );
     return;
   }
+  if (isStale()) return;
 
   const routes = routesData.routes || [];
   if (!routes.length) {
@@ -70,6 +74,8 @@ export async function renderTraffic(container) {
   let currentReplay = null;
   let lastPredVal = null;
   let lastActualVal = null;
+  let replayReqSeq = 0;
+  let heatReqSeq = 0;
 
   const expertCls = AppState.expert ? '' : 'hidden';
 
@@ -330,18 +336,23 @@ export async function renderTraffic(container) {
     nextHourBtn.title = atEnd ? 'Latest stored reading' : 'Next hour';
   }
 
+  function formatGapPreservingDurations(values) {
+    return values.map((v) => (v == null || Number.isNaN(Number(v)) ? 'na' : String(Math.round(Number(v))))).join(', ');
+  }
+
   function renderRibbon(d) {
     const svg = container.querySelector('#ribbon-chart');
     const tooltip = container.querySelector('#ribbon-tooltip');
     const hist = d.history || [];
-    if (!hist.length) {
+    const observedPts = hist.filter((p) => p.minutes != null && Number.isFinite(Number(p.minutes)));
+    if (!hist.length || !observedPts.length) {
       svg.innerHTML = '<text x="410" y="130" text-anchor="middle" class="fill-light-on-surface-variant">No history readings for this moment.</text>';
       return;
     }
 
     const lo = d.interval_90pct[0];
     const hi = d.interval_90pct[1];
-    const allY = hist.map((p) => p.minutes).concat([d.predicted_minutes, d.actual_minutes, lo, hi, d.free_flow_minutes]);
+    const allY = observedPts.map((p) => Number(p.minutes)).concat([d.predicted_minutes, d.actual_minutes, lo, hi, d.free_flow_minutes]);
     if (d.typical_minutes != null) allY.push(d.typical_minutes);
     const minY = Math.max(0, Math.floor(Math.min(...allY) - 3));
     const maxY = Math.ceil(Math.max(...allY) + 3);
@@ -362,10 +373,14 @@ export async function renderTraffic(container) {
       out += `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end" class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant" font-size="11">${val}m</text>`;
     }
 
-    const lastIdx = hist.length - 1;
-    const origX = xPos(lastIdx);
+    // Locate the last observed slot (origin) to anchor the 90% forecast ribbon.
+    let lastObsIdx = hist.length - 1;
+    while (lastObsIdx > 0 && (hist[lastObsIdx].minutes == null || !Number.isFinite(Number(hist[lastObsIdx].minutes)))) {
+      lastObsIdx -= 1;
+    }
+    const origX = xPos(lastObsIdx);
     const targetX = xPos(totalSlots);
-    const lastVal = hist[lastIdx].minutes;
+    const lastVal = Number(hist[lastObsIdx].minutes);
 
     // Usual & persistence reference ticks at target
     if (d.typical_minutes != null) {
@@ -384,26 +399,45 @@ export async function renderTraffic(container) {
     // 90% interval ribbon
     out += `<polygon points="${origX},${yPos(lastVal)} ${targetX},${yPos(hi)} ${targetX},${yPos(lo)}" class="fill-light-secondary-container dark:fill-dark-secondary-container" opacity="0.78"/>`;
 
-    // Observed polyline
-    const poly = hist.map((p, i) => `${xPos(i)},${yPos(p.minutes)}`).join(' ');
-    out += `<polyline fill="none" class="stroke-status-low svg-line-draw" stroke-width="2.5" points="${poly}"/>`;
+    // Observed polyline segments (broken cleanly across missing-hour gaps)
+    let seg = [];
+    const flushSeg = () => {
+      if (seg.length >= 2) {
+        out += `<polyline fill="none" class="stroke-status-low svg-line-draw" stroke-width="2.5" points="${seg.join(' ')}"/>`;
+      }
+      seg = [];
+    };
+    hist.forEach((p, i) => {
+      if (p.minutes != null && Number.isFinite(Number(p.minutes))) {
+        seg.push(`${xPos(i)},${yPos(Number(p.minutes))}`);
+      } else {
+        flushSeg();
+      }
+    });
+    flushSeg();
 
     // Dashed forecast connector
     out += `<line x1="${origX}" y1="${yPos(lastVal)}" x2="${targetX}" y2="${yPos(d.predicted_minutes)}" class="stroke-status-mid" stroke-width="2" stroke-dasharray="4 3"/>`;
 
-    // Forecast dot & actual diamond
-    const targetHrLabel = `${String(d.hour).padStart(2, '0')}:00`;
+    // Forecast dot & actual diamond (exact target HH:MM)
+    const targetHrLabel = d.target_time && d.target_time.length >= 16
+      ? d.target_time.slice(11, 16)
+      : `${String(d.hour).padStart(2, '0')}:00`;
     out += `<circle cx="${targetX}" cy="${yPos(d.predicted_minutes)}" r="6" class="fill-status-mid cursor-pointer chart-pt" data-info="${targetHrLabel} · Forecast ${d.predicted_minutes.toFixed(1)} min (90% range ${lo.toFixed(0)}–${hi.toFixed(0)} min)"/>`;
     const ay = yPos(d.actual_minutes);
     out += `<polygon points="${targetX},${ay - 6} ${targetX + 6},${ay} ${targetX},${ay + 6} ${targetX - 6},${ay}" fill="none" class="stroke-status-high cursor-pointer chart-pt" stroke-width="2.5" data-info="${targetHrLabel} · Actual ${d.actual_minutes.toFixed(1)} min"/>`;
 
     hist.forEach((p, i) => {
-      if (i % 2 === 0 || i === lastIdx) {
+      if (i % 2 === 0 || i === hist.length - 1) {
         out += `<text x="${xPos(i)}" y="${H - 10}" text-anchor="middle" class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant" font-size="11">${escapeHtml(p.hour_label)}</text>`;
       }
-      out += `<circle cx="${xPos(i)}" cy="${yPos(p.minutes)}" r="4.5" class="fill-status-low cursor-pointer chart-pt" data-info="${escapeHtml(p.hour_label)} · Observed ${p.minutes.toFixed(1)} min"/>`;
+      if (p.minutes != null && Number.isFinite(Number(p.minutes))) {
+        out += `<circle cx="${xPos(i)}" cy="${yPos(Number(p.minutes))}" r="4.5" class="fill-status-low cursor-pointer chart-pt" data-info="${escapeHtml(p.hour_label)} · Observed ${Number(p.minutes).toFixed(1)} min"/>`;
+      } else {
+        out += `<line x1="${xPos(i)}" y1="${padT}" x2="${xPos(i)}" y2="${H - padB}" class="stroke-light-outline-variant dark:stroke-dark-outline-variant cursor-pointer chart-pt" stroke-dasharray="2 3" stroke-width="1" data-info="${escapeHtml(p.hour_label)} · No reading recorded (gap)"/>`;
+      }
     });
-    out += `<text x="${targetX}" y="${H - 10}" text-anchor="middle" font-weight="600" class="fill-light-on-surface dark:fill-dark-on-surface" font-size="11">${targetHrLabel}</text>`;
+    out += `<text x="${targetX}" y="${H - 10}" text-anchor="middle" font-weight="600" class="fill-light-on-surface dark:fill-dark-on-surface" font-size="11">${escapeHtml(targetHrLabel)}</text>`;
 
     svg.innerHTML = out;
     svg.querySelectorAll('.chart-pt').forEach((pt) => {
@@ -416,10 +450,12 @@ export async function renderTraffic(container) {
   }
 
   async function renderHeatStrip(routeCode, activeDow, activeHour) {
+    const reqId = ++heatReqSeq;
     const grid = container.querySelector('#heatstrip-grid');
     const readout = container.querySelector('#heatstrip-hover-readout');
     try {
-      const prof = await apiGet(`/api/v1/traffic/profile?route_code=${encodeURIComponent(routeCode)}`);
+      const prof = await apiGet(`/api/v1/traffic/profile?route_code=${encodeURIComponent(routeCode)}`, { signal });
+      if (isStale() || reqId !== heatReqSeq) return;
       const cells = prof.cells || [];
       const map = new Map(cells.map((c) => [`${c.dow}-${c.hour}`, c]));
       const vals = cells.map((c) => c.median_minutes);
@@ -465,6 +501,7 @@ export async function renderTraffic(container) {
         btn.addEventListener('focus', () => { readout.textContent = btn.getAttribute('data-info'); });
       });
     } catch (err) {
+      if (err?.name === 'AbortError' || isStale() || reqId !== heatReqSeq) return;
       grid.innerHTML = `<p class="font-body text-body-sm text-light-on-surface-variant">${escapeHtml(err.message)}</p>`;
     }
   }
@@ -567,6 +604,7 @@ export async function renderTraffic(container) {
   }
 
   async function loadReplay() {
+    const reqId = ++replayReqSeq;
     const verdictCard = container.querySelector('#verdict-card');
     verdictCard.style.opacity = '0.65';
     const tsIso = `${selectedDate}T${String(selectedHour).padStart(2, '0')}:00:00`;
@@ -575,15 +613,17 @@ export async function renderTraffic(container) {
     try {
       const d = await apiGet(
         `/api/v1/traffic/replay?route_code=${encodeURIComponent(selectedRoute.route_code)}&target_time=${encodeURIComponent(tsIso)}&window=${encodeURIComponent(currentWindow)}`,
-        { useCache: false }
+        { useCache: false, signal }
       );
+      if (isStale() || reqId !== replayReqSeq) return;
       currentReplay = d;
       verdictCard.style.opacity = '1';
 
       container.querySelector('#verdict-route-title').textContent = d.label_short;
       const fullEl = container.querySelector('#verdict-route-full');
       if (fullEl) fullEl.textContent = `${d.label_full} · ${Number(d.distance_km).toFixed(1)} km`;
-      container.querySelector('#verdict-timestamp').textContent = `${d.date} · ${String(d.hour).padStart(2, '0')}:00`;
+      const exactHm = d.target_time && d.target_time.length >= 16 ? d.target_time.slice(11, 16) : `${String(d.hour).padStart(2, '0')}:00`;
+      container.querySelector('#verdict-timestamp').textContent = `${d.date} · ${exactHm} IST`;
 
       const predEl = container.querySelector('#kpi-predicted');
       const actEl = container.querySelector('#kpi-actual');
@@ -626,20 +666,25 @@ export async function renderTraffic(container) {
         .map((s) => `<li>• ${formatBoldMarkdown(s)}</li>`)
         .join('');
 
-      // Sync custom distance & default last_hour
+      // Sync custom distance & default last_hour (preserving any missing-hour gaps as 'na')
       const customDist = container.querySelector('#custom-distance');
       const customLast = container.querySelector('#custom-last-hour');
       const customDur = container.querySelector('#custom-durations');
       if (customDist) customDist.value = Number(d.distance_km).toFixed(1);
       if (customLast && d.origin_time) customLast.value = d.origin_time.slice(0, 16).replace('T', ' ');
       if (customDur && !customDur.value.trim() && d.history?.length) {
-        customDur.value = d.history.map((p) => Math.round(p.minutes)).join(', ');
+        const obsVals = d.history.map((p) => p.minutes);
+        const firstObs = obsVals.findIndex((v) => v != null && Number.isFinite(Number(v)));
+        if (firstObs >= 0) {
+          customDur.value = formatGapPreservingDurations(obsVals.slice(firstObs));
+        }
       }
 
       renderRibbon(d);
       renderHeatStrip(d.route_code, d.day_of_week, d.hour);
       renderExpertCharts(d);
     } catch (err) {
+      if (err?.name === 'AbortError' || isStale() || reqId !== replayReqSeq) return;
       verdictCard.style.opacity = '1';
       showToast(err.message || 'Could not load replay reading');
     }
@@ -739,7 +784,10 @@ export async function renderTraffic(container) {
   container.querySelector('#export-csv-btn').addEventListener('click', () => {
     if (!currentReplay) return;
     const rows = ['timestamp,type,minutes,low_90pct,high_90pct'];
-    (currentReplay.history || []).forEach((p) => rows.push(`${p.time},observed,${p.minutes.toFixed(2)},,`));
+    (currentReplay.history || []).forEach((p) => {
+      const mStr = p.minutes != null && Number.isFinite(Number(p.minutes)) ? Number(p.minutes).toFixed(2) : '';
+      rows.push(`${p.time},observed,${mStr},,`);
+    });
     rows.push(`${currentReplay.target_time},forecast,${currentReplay.predicted_minutes.toFixed(2)},${currentReplay.interval_90pct[0].toFixed(2)},${currentReplay.interval_90pct[1].toFixed(2)}`);
     rows.push(`${currentReplay.target_time},actual,${currentReplay.actual_minutes.toFixed(2)},,`);
     downloadTextFile(`citypulse_traffic_${currentReplay.route_code}_${currentReplay.date}.csv`, rows.join('\n'));
@@ -772,18 +820,31 @@ export async function renderTraffic(container) {
   }
 
   container.querySelector('#fill-replay-btn').addEventListener('click', () => {
-    if (!currentReplay?.history?.length) return;
+    const rawHist = (currentReplay?.history || []).map((p) => p.minutes);
+    const firstObs = rawHist.findIndex((v) => v != null && Number.isFinite(Number(v)));
+    const trimmed = firstObs >= 0 ? rawHist.slice(firstObs) : [];
+    const obsCount = trimmed.filter((v) => v != null && Number.isFinite(Number(v))).length;
+    if (obsCount < 2) {
+      showToast('Fewer than 2 recorded prior hourly readings available for this moment.');
+      return;
+    }
     const ta = container.querySelector('#custom-durations');
-    ta.value = currentReplay.history.map((p) => Math.round(p.minutes)).join(', ');
-    showToast(`Filled ${currentReplay.history.length} hourly readings from current replay`);
+    ta.value = formatGapPreservingDurations(trimmed);
+    const gaps = trimmed.length - obsCount;
+    showToast(`Filled ${trimmed.length} hourly slots (${obsCount} observed${gaps ? `, ${gaps} missing as na` : ''})`);
   });
 
   container.querySelector('#fill-full-lags-btn')?.addEventListener('click', () => {
     const arr = currentReplay?.recent_durations_168h || [];
-    if (!arr.length) return;
+    const obsCount = arr.filter((v) => v != null && Number.isFinite(Number(v))).length;
+    if (obsCount < 2) {
+      showToast('Fewer than 2 recorded prior hourly readings available for this moment.');
+      return;
+    }
     const ta = container.querySelector('#custom-durations');
-    ta.value = arr.map((v) => Math.round(v)).join(', ');
-    showToast(`Filled ${arr.length} hourly readings (${arr.length >= 168 ? 'full 7-day lags' : 'all prior test readings available'})`);
+    ta.value = formatGapPreservingDurations(arr);
+    const gaps = arr.length - obsCount;
+    showToast(`Filled ${arr.length} hourly slots (${obsCount} observed${gaps ? `, ${gaps} missing as na` : ''})`);
   });
 
   container.querySelector('#run-custom-btn').addEventListener('click', async () => {

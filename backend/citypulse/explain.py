@@ -121,14 +121,112 @@ def _pipeline_shap_matrix(
     return _aggregate_ohe_shap(sv, t_names, raw_features)
 
 
+def _positive_proba(model, df: pd.DataFrame) -> np.ndarray:
+    """Return class-1 predicted probabilities from a classifier or fitted fold calibrator."""
+    proba = np.asarray(model.predict_proba(df), dtype=float)
+    if proba.ndim == 2 and proba.shape[1] > 1:
+        return proba[:, 1]
+    return proba.reshape(-1)
+
+
+def _calibrated_permutation_shap(
+    model,
+    X: pd.DataFrame,
+    background: pd.DataFrame,
+    max_bg: int = 40,
+    seed: int = 42,
+) -> tuple[np.ndarray, float]:
+    """Compute exact-additive antithetic permutation Shapley values directly on `model.predict_proba`.
+
+    Every background row in `bg_sub` is paired with one forward and one reversed feature permutation,
+    so the resulting attributions satisfy `expected_prob + sum(shap_values) == model.predict_proba(x)[:, 1]`
+    for every explained row (calibrated probability space).
+    """
+    cols = list(X.columns)
+    n_rows, n_feats = X.shape
+    if n_rows == 0 or n_feats == 0:
+        return np.zeros((n_rows, n_feats), dtype=float), 0.0
+
+    bg_sub = background[cols].iloc[:max_bg].reset_index(drop=True)
+    n_bg = len(bg_sub)
+    num_cols = [c for c in cols if pd.api.types.is_numeric_dtype(X[c])]
+    bg_vals = bg_sub.to_numpy(dtype=object)
+    base_preds = _positive_proba(model, bg_sub)
+    base_mean = float(base_preds.mean())
+    row_preds = _positive_proba(model, X[cols])
+
+    rng = np.random.default_rng(seed)
+    perms: list[np.ndarray] = []
+    bg_idxs: list[int] = []
+    for bi in range(n_bg):
+        p = rng.permutation(n_feats)
+        perms.append(p)
+        bg_idxs.append(bi)
+        perms.append(p[::-1])
+        bg_idxs.append(bi)
+    n_perms = len(perms)
+
+    out = np.zeros((n_rows, n_feats), dtype=float)
+    if n_feats == 1:
+        out[:, 0] = row_preds - base_mean
+        return out, base_mean
+
+    # Process rows in small batches to keep peak memory low while amortizing sklearn/LightGBM call overhead.
+    steps_per_perm = n_feats - 1
+    rows_per_explained = n_perms * steps_per_perm
+    chunk_rows = max(1, min(n_rows, 3000 // max(1, rows_per_explained)))
+
+    X_vals = X[cols].to_numpy(dtype=object)
+    for start in range(0, n_rows, chunk_rows):
+        stop = min(n_rows, start + chunk_rows)
+        n_chunk = stop - start
+        mat = np.empty((n_chunk * rows_per_explained, n_feats), dtype=object)
+        ptr = 0
+        for r_idx in range(start, stop):
+            x_val = X_vals[r_idx]
+            for p, bi in zip(perms, bg_idxs):
+                cur = bg_vals[bi].copy()
+                for step in range(steps_per_perm):
+                    cur[p[step]] = x_val[p[step]]
+                    mat[ptr] = cur
+                    ptr += 1
+        df_batch = pd.DataFrame(mat, columns=cols)
+        for c in num_cols:
+            df_batch[c] = df_batch[c].astype(float)
+        preds = _positive_proba(model, df_batch).reshape(n_chunk, n_perms, steps_per_perm)
+
+        for local_i, r_idx in enumerate(range(start, stop)):
+            phi = np.zeros(n_feats, dtype=float)
+            px = float(row_preds[r_idx])
+            for p_i, (p, bi) in enumerate(zip(perms, bg_idxs)):
+                prev = float(base_preds[bi])
+                for step in range(steps_per_perm):
+                    cur_p = float(preds[local_i, p_i, step])
+                    phi[p[step]] += cur_p - prev
+                    prev = cur_p
+                phi[p[steps_per_perm]] += px - prev
+            out[r_idx] = phi / n_perms
+
+    return out, base_mean
+
+
 def _crash_shap_matrix(
     model,
     X: pd.DataFrame,
     background: pd.DataFrame | None = None,
     probability_space: bool = False,
+    max_bg: int = 40,
 ) -> tuple[np.ndarray, list[str]]:
-    """Compute SHAP values for a Pipeline, VotingClassifier, or fitted CalibratedClassifierCV ensemble."""
+    """Compute SHAP values for a Pipeline, VotingClassifier, or fitted CalibratedClassifierCV ensemble.
+
+    For `CalibratedClassifierCV`, explains the calibrated probability function directly when
+    a background sample is supplied (so attributions sum to calibrated probability minus baseline).
+    """
     if isinstance(model, CalibratedClassifierCV):
+        bg = background if (background is not None and len(background) >= 2) else (X if len(X) >= 2 else None)
+        if bg is not None:
+            mat, _ = _calibrated_permutation_shap(model, X, bg, max_bg=max_bg)
+            return mat, list(X.columns)
         mats = []
         names = list(X.columns)
         for cc in model.calibrated_classifiers_:
@@ -188,10 +286,10 @@ def local_shap_traffic(model, row: pd.DataFrame, features: list[str], top_k: int
     return drivers[:top_k]
 
 
-def global_shap_crash(model, X: pd.DataFrame, max_rows: int = 500, background: pd.DataFrame | None = None) -> dict[str, float]:
-    """Global mean |SHAP| for the served crash Fatal-risk model (supports calibrated ensembles, trees, and logreg)."""
+def global_shap_crash(model, X: pd.DataFrame, max_rows: int = 200, background: pd.DataFrame | None = None) -> dict[str, float]:
+    """Global mean |SHAP| in calibrated probability space for the served crash Fatal-risk model."""
     X_sub = X.iloc[:max_rows]
-    sv, names = _crash_shap_matrix(model, X_sub, background=background)
+    sv, names = _crash_shap_matrix(model, X_sub, background=background, max_bg=20)
     means = np.abs(sv).mean(axis=0).round(4).tolist()
     return dict(sorted(zip(names, means), key=lambda kv: -kv[1]))
 
@@ -199,17 +297,19 @@ def global_shap_crash(model, X: pd.DataFrame, max_rows: int = 500, background: p
 def shap_fold_stability(
     model: CalibratedClassifierCV,
     X: pd.DataFrame,
-    max_rows: int = 150,
+    max_rows: int = 100,
     background: pd.DataFrame | None = None,
     top_k: int = 5,
 ) -> list[dict]:
-    """Measure feature-importance stability across the CV folds inside a fitted CalibratedClassifierCV."""
+    """Measure calibrated-probability feature-importance stability across CV folds of CalibratedClassifierCV."""
     if not isinstance(model, CalibratedClassifierCV) or not getattr(model, "calibrated_classifiers_", None):
         return []
     X_sub = X.iloc[:max_rows]
+    bg = background if (background is not None and len(background) >= 2) else X_sub
     fold_dicts: list[dict[str, float]] = []
+    names = list(X_sub.columns)
     for cc in model.calibrated_classifiers_:
-        sv, names = _crash_shap_matrix(cc.estimator, X_sub, background=background)
+        sv, _ = _calibrated_permutation_shap(cc, X_sub, bg, max_bg=16)
         means = np.abs(sv).mean(axis=0).tolist()
         fold_dicts.append(dict(zip(names, means)))
     n_folds = len(fold_dicts)
@@ -234,9 +334,14 @@ def shap_fold_stability(
     return sorted(rows, key=lambda r: -r["mean_abs_shap"])
 
 
-def local_shap_crash(model, X_row: pd.DataFrame, top_k: int = 5, background: pd.DataFrame | None = None) -> list[dict]:
-    """Per-prediction top SHAP drivers for a single crash input using the served model."""
-    sv, names = _crash_shap_matrix(model, X_row, background=background)
+def local_shap_crash(
+    model,
+    X_row: pd.DataFrame,
+    top_k: int = 5,
+    background: pd.DataFrame | None = None,
+) -> list[dict]:
+    """Per-prediction top SHAP drivers in calibrated probability space for a single crash input."""
+    sv, names = _crash_shap_matrix(model, X_row, background=background, max_bg=40)
     vals = sv[0]
     drivers = []
     for feat, impact in zip(names, vals.tolist()):
@@ -250,3 +355,10 @@ def local_shap_crash(model, X_row: pd.DataFrame, top_k: int = 5, background: pd.
         })
     drivers.sort(key=lambda d: -abs(d["shap_impact"]))
     return drivers[:top_k]
+
+
+def crash_shap_base_probability(model, background: pd.DataFrame | None, max_bg: int = 40) -> float | None:
+    """Return the baseline expected calibrated probability over the SHAP background sample."""
+    if background is None or len(background) == 0:
+        return None
+    return float(_positive_proba(model, background.iloc[:max_bg]).mean())

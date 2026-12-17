@@ -10,7 +10,9 @@ import {
   showToast,
 } from '../core.js';
 
-export async function renderStretches(container) {
+export async function renderStretches(container, ctx = {}) {
+  const isStale = ctx.isStale || (() => false);
+  const signal = ctx.signal;
   document.title = 'CityPulse — Dangerous Stretches';
 
   const params = getQueryParams();
@@ -19,6 +21,7 @@ export async function renderStretches(container) {
   let selectedKm = params.get('km') ? parseInt(params.get('km'), 10) : null;
   let currentExpTab = 'testing';
   let hsData = null;
+  let hwReqSeq = 0;
 
   const expertCls = AppState.expert ? '' : 'hidden';
 
@@ -400,10 +403,15 @@ export async function renderStretches(container) {
   }
 
   async function loadHighway() {
+    if (isStale()) return;
+    const reqId = ++hwReqSeq;
     replaceQueryParams({ highway: currentHw, km: selectedKm });
     try {
-      hsData = await apiGet(`/api/v1/hotspots/${encodeURIComponent(currentHw)}`);
+      const data = await apiGet(`/api/v1/hotspots/${encodeURIComponent(currentHw)}`, { signal });
+      if (isStale() || reqId !== hwReqSeq) return;
+      hsData = data;
     } catch (err) {
+      if (err?.name === 'AbortError' || isStale() || reqId !== hwReqSeq) return;
       container.querySelector('#stretches-body').innerHTML = renderUnavailableCard(
         'Highway stretches unavailable',
         err.message || 'Run `python -m citypulse.train_crash` to generate hotspot artifacts.'

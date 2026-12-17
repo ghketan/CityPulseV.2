@@ -226,8 +226,8 @@ def refit_crash_bundle(csv_path=CRASH_CSV, out_dir=ARTIFACTS, force: bool = Fals
             existing = joblib.load(out_path)
             if isinstance(existing, dict) and "fatal_model" in existing and "mode_model" in existing:
                 return out_path
-        except Exception:
-            pass
+        except (OSError, ValueError, TypeError, EOFError, KeyError, AttributeError, ModuleNotFoundError) as exc:
+            print(f"Existing severity_model.joblib could not be loaded ({type(exc).__name__}); refitting...")
 
     res = json.loads((out_dir / "severity_results.json").read_text(encoding="utf-8"))
     raw = cd.load(csv_path)
@@ -270,6 +270,7 @@ def refit_crash_bundle(csv_path=CRASH_CSV, out_dir=ARTIFACTS, force: bool = Fals
 
 def _download_crash_csv(dest: Path) -> Path:
     import urllib.request
+
     from .fetch_data import SOURCES, ZENODO_CRASH_MD5, file_hash
 
     url = SOURCES["Accdataset_hk_PS_BAEL_Combined.csv"]
@@ -281,7 +282,7 @@ def _download_crash_csv(dest: Path) -> Path:
             if file_hash(dest, "md5") == ZENODO_CRASH_MD5:
                 return dest
             raise ValueError("Downloaded crash CSV MD5 mismatch")
-        except Exception as exc:
+        except (OSError, ValueError) as exc:
             last_err = exc
             time.sleep(2 * (attempt + 1))
     raise RuntimeError(f"Failed to download verified crash CSV after 3 attempts: {last_err}")
@@ -305,7 +306,7 @@ if __name__ == "__main__":
                 if isinstance(existing, dict) and "fatal_model" in existing and "mode_model" in existing:
                     print(f"severity_model.joblib already loads cleanly: {out_path}")
                     sys.exit(0)
-            except Exception as exc:
+            except (OSError, ValueError, TypeError, EOFError, KeyError, AttributeError, ModuleNotFoundError) as exc:
                 print(f"Existing severity_model.joblib failed to load ({type(exc).__name__}: {exc}); refitting natively...")
 
         csv_p = Path(args.csv_path)

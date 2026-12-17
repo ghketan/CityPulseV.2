@@ -8,8 +8,26 @@ import pandas as pd
 
 from .paths import ROUTES_CSV, TRAFFIC_CSV
 
+DATA_TIMEZONE = "Asia/Kolkata"
 REQUIRED = ["date", "time", "route_code", "duration", "distance"]
 MAX_PLAUSIBLE_KMH = 120.0  # urban/expressway estimate above this is treated as a data error
+
+
+def normalize_local_timestamp(ts_input, tz: str = DATA_TIMEZONE) -> pd.Timestamp:
+    """Parse a timestamp and normalize it to timezone-naive wall-clock time in `tz` (IST for Bangalore)."""
+    if isinstance(ts_input, bool) or not isinstance(ts_input, (str, pd.Timestamp)):
+        raise ValueError(f"invalid timestamp {ts_input!r}")  # noqa: TRY004
+    if isinstance(ts_input, str) and not ts_input.strip():
+        raise ValueError(f"invalid timestamp {ts_input!r}")
+    try:
+        ts = pd.Timestamp(ts_input)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"invalid timestamp {ts_input!r}") from exc
+    if pd.isna(ts):
+        raise ValueError(f"invalid timestamp {ts_input!r}")
+    if ts.tzinfo is not None:
+        ts = ts.tz_convert(tz).tz_localize(None)
+    return ts
 
 
 def load_raw(path=TRAFFIC_CSV) -> pd.DataFrame:
@@ -43,18 +61,22 @@ def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 
 
 def to_hourly(df: pd.DataFrame) -> pd.DataFrame:
-    """Snap each reading to the nearest whole hour; keep the reading closest to that hour.
+    """Place each reading into its causal hourly bucket (H - 1h, H] and preserve raw `obs_ts`.
 
-    Returns a full hourly grid per route; hours with no reading have NaN duration/distance.
+    Every reading assigned to grid hour `H` was observed at or before `H` (`obs_ts <= hour`),
+    preventing future observations from leaking backward into an earlier clock hour. When
+    multiple readings fall in the same bucket, the latest reading observed by `H` is kept.
+
+    Returns a full hourly grid per route; hours with no reading have NaN duration/distance and NaT obs_ts.
     """
     d = df.copy()
-    d["hour"] = d["ts"].dt.round("h")
-    d["offset"] = (d["ts"] - d["hour"]).abs()
-    d = d.sort_values(["route_code", "hour", "offset"]).drop_duplicates(["route_code", "hour"])
+    d["hour"] = d["ts"].dt.ceil("h")
+    d = d.sort_values(["route_code", "hour", "ts"]).drop_duplicates(["route_code", "hour"], keep="last")
+    d = d.rename(columns={"ts": "obs_ts"})
     out = []
     for route, g in d.groupby("route_code"):
         idx = pd.date_range(g["hour"].min(), g["hour"].max(), freq="h")
-        g = g.set_index("hour")[["duration", "distance"]].reindex(idx)
+        g = g.set_index("hour")[["obs_ts", "duration", "distance"]].reindex(idx)
         g.index.name = "hour"
         g["route_code"] = route
         out.append(g.reset_index())

@@ -5,8 +5,15 @@ frontend from `frontend/` on the same origin (zero CORS issues, zero duplicate M
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import math
+import threading
+import time
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -18,12 +25,120 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from . import codebook, paths, service
+from .traffic_data import DATA_TIMEZONE, normalize_local_timestamp
 
 FRONTEND_DIR = paths.ROOT / "frontend"
 ASSETS_DIR = FRONTEND_DIR / "assets"
 
+DEFAULT_MAX_BODY_BYTES = 64 * 1024  # 64 KiB cap before JSON parsing on inference routes
+DEFAULT_INFERENCE_RATE_LIMIT = 60  # requests per window per client
+DEFAULT_INFERENCE_RATE_WINDOW = 60.0  # seconds
+DEFAULT_INFERENCE_WORKERS = 2
+
 # Lightweight mtime/size-keyed artifact cache so retrained artifacts reload automatically.
 _CACHE: dict[str, tuple[tuple[int, int] | None, Any]] = {}
+
+
+class _PayloadTooLargeError(Exception):
+    """Raised when an incoming request body exceeds the configured byte limit."""
+
+
+class _SlidingWindowRateLimiter:
+    """Thread-safe per-client sliding-window rate limiter with bounded key cardinality."""
+
+    def __init__(self, max_requests: int = DEFAULT_INFERENCE_RATE_LIMIT, window_seconds: float = DEFAULT_INFERENCE_RATE_WINDOW):
+        self.max_requests = int(max_requests)
+        self.window_seconds = float(window_seconds)
+        self._lock = threading.Lock()
+        self._hits: dict[str, deque[float]] = {}
+
+    def check(self, client_key: str) -> tuple[bool, int]:
+        """Return `(allowed, retry_after_seconds)` for `client_key`."""
+        if self.max_requests <= 0:
+            return True, 0
+        now = time.monotonic()
+        cutoff = now - self.window_seconds
+        with self._lock:
+            # Periodically prune stale client keys to avoid unbounded memory growth.
+            if len(self._hits) > 2048:
+                stale = [k for k, dq in self._hits.items() if not dq or dq[-1] < cutoff]
+                for k in stale:
+                    del self._hits[k]
+            dq = self._hits.setdefault(client_key, deque())
+            while dq and dq[0] <= cutoff:
+                dq.popleft()
+            if len(dq) >= self.max_requests:
+                retry_after = max(1, math.ceil(dq[0] + self.window_seconds - now))
+                return False, retry_after
+            dq.append(now)
+            return True, 0
+
+
+def _client_key(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for", "").strip()
+    if fwd:
+        first = fwd.split(",", 1)[0].strip()
+        if first:
+            return first
+    if request.client and request.client.host:
+        return str(request.client.host)
+    return "unknown"
+
+
+def _enforce_rate_limit(request: Request, bucket: str) -> JSONResponse | None:
+    limiter: _SlidingWindowRateLimiter | None = getattr(request.app.state, "rate_limiter", None)
+    if limiter is None:
+        return None
+    allowed, retry_after = limiter.check(f"{bucket}:{_client_key(request)}")
+    if not allowed:
+        return JSONResponse(
+            {"error": "Rate limit exceeded for inference endpoint. Please wait and try again."},
+            status_code=429,
+            headers={"Retry-After": str(retry_after)},
+        )
+    return None
+
+
+async def _read_json_dict(request: Request, max_bytes: int | None = None) -> dict[str, Any]:
+    """Read and parse a JSON object body while enforcing a hard byte limit before parsing."""
+    limit = int(max_bytes if max_bytes is not None else getattr(request.app.state, "max_body_bytes", DEFAULT_MAX_BODY_BYTES))
+    cl_header = request.headers.get("content-length")
+    if cl_header is not None:
+        try:
+            if int(cl_header) > limit:
+                raise _PayloadTooLargeError(f"Request body exceeds the {limit}-byte limit.")
+        except ValueError:
+            pass
+
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        if not chunk:
+            continue
+        total += len(chunk)
+        if total > limit:
+            raise _PayloadTooLargeError(f"Request body exceeds the {limit}-byte limit.")
+        chunks.append(chunk)
+
+    raw = b"".join(chunks)
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError, json.JSONDecodeError) as exc:
+        raise ValueError("Request body must be valid JSON.") from exc
+    if not isinstance(payload, dict):
+        raise TypeError("Request body must be a JSON object.")
+    return payload
+
+
+async def _run_in_inference_pool(request: Request, func, *args, **kwargs) -> Any:
+    """Execute blocking model inference or SHAP computation on the app's bounded thread pool."""
+    executor: ThreadPoolExecutor | None = getattr(request.app.state, "inference_executor", None)
+    if executor is None:
+        workers = int(getattr(request.app.state, "max_inference_workers", DEFAULT_INFERENCE_WORKERS))
+        executor = ThreadPoolExecutor(max_workers=max(1, workers), thread_name_prefix="citypulse-infer")
+        request.app.state.inference_executor = executor
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(executor, partial(func, *args, **kwargs))
 
 
 def _clean_value(val: Any) -> Any:
@@ -105,12 +220,20 @@ def _slugify_preset(title: str) -> str:
 
 async def api_health(request: Request) -> Response:
     adir = _artifacts_dir(request)
-    return _json_ok(service.health_status(adir))
+    status = await _run_in_inference_pool(request, service.health_status, adir)
+    return _json_ok(status)
+
+
+async def api_ready(request: Request) -> Response:
+    adir = _artifacts_dir(request)
+    status = await _run_in_inference_pool(request, service.health_status, adir)
+    code = 200 if status.get("all_ready") else 503
+    return _json_ok(status, status_code=code)
 
 
 async def api_summary(request: Request) -> Response:
     adir = _artifacts_dir(request)
-    health = service.health_status(adir)
+    health = await _run_in_inference_pool(request, service.health_status, adir)
     t_res = _get_json(adir, "traffic_results")
     c_res = _get_json(adir, "crash_results")
     routes_df = _get_csv(adir, service.ARTIFACT_FILES["routes"])
@@ -182,6 +305,7 @@ async def api_traffic_replay(request: Request) -> Response:
     adir = _artifacts_dir(request)
     bundle = _get_joblib(adir, "traffic_model")
     preds_df = _get_csv(adir, service.ARTIFACT_FILES["traffic_predictions"], parse_dates=("origin", "target_time"))
+    history_df = _get_csv(adir, service.ARTIFACT_FILES["traffic_replay_history"], parse_dates=("hour", "obs_ts"))
     routes_df = _get_csv(adir, service.ARTIFACT_FILES["routes"])
     t_res = _get_json(adir, "traffic_results")
     if bundle is None or preds_df is None or routes_df is None:
@@ -200,35 +324,57 @@ async def api_traffic_replay(request: Request) -> Response:
     route_row = route_match.iloc[0]
     dist_km = float(route_row["median_distance_km"]) if pd.notna(route_row.get("median_distance_km")) else 10.0
 
-    sub = preds_df.dropna(subset=["target_time"])
+    tz = str(bundle.get("timezone", DATA_TIMEZONE))
+    sub = preds_df.dropna(subset=["target_time"]).copy()
+    sub["target_time"] = pd.to_datetime(sub["target_time"], errors="coerce")
+    sub = sub.dropna(subset=["target_time"])
+    if sub["target_time"].dt.tz is not None:
+        sub["target_time"] = sub["target_time"].dt.tz_convert(tz).dt.tz_localize(None)
     sub = sub[sub["route_code"] == route_code].sort_values("target_time")
     if len(sub) == 0:
         return _json_error(f"No stored replay readings found for route {route_code!r}.", status_code=404)
 
     if target_time_raw:
         try:
-            target_ts = pd.Timestamp(target_time_raw)
-        except (TypeError, ValueError):
+            target_ts = normalize_local_timestamp(target_time_raw, tz=tz)
+        except ValueError:
             return _json_error(f"Invalid target_time: {target_time_raw!r}", status_code=400)
     else:
         target_ts = sub["target_time"].iloc[-1]
 
-    # If exact hour isn't stored, snap to nearest reading on the same date or error cleanly.
+    # If exact timestamp isn't stored, prefer the same date+hour, then nearest reading on the same date.
     if len(sub[sub["target_time"] == target_ts]) == 0:
         same_day = sub[sub["target_time"].dt.date == target_ts.date()]
         if len(same_day) > 0:
-            nearest_idx = (same_day["target_time"] - target_ts).abs().idxmin()
-            target_ts = same_day.loc[nearest_idx, "target_time"]
+            same_hour = same_day[same_day["target_time"].dt.hour == target_ts.hour]
+            pool = same_hour if len(same_hour) > 0 else same_day
+            nearest_idx = (pool["target_time"] - target_ts).abs().idxmin()
+            target_ts = pool.loc[nearest_idx, "target_time"]
         else:
             return _json_error(f"No stored replay reading for route {route_code} at {target_ts}.", status_code=404)
 
     try:
-        replay = service.replay_traffic_moment(bundle, preds_df, route_code, target_ts, dist_km, lookback_hours=12)
+        replay = await _run_in_inference_pool(
+            request,
+            service.replay_traffic_moment,
+            bundle,
+            preds_df,
+            route_code,
+            target_ts,
+            dist_km,
+            lookback_hours=12,
+            history_df=history_df,
+        )
     except ValueError as exc:
         return _json_error(str(exc), status_code=400)
 
     hist_records = [
-        {"time": pd.Timestamp(r["time"]).isoformat(), "hour_label": pd.Timestamp(r["time"]).strftime("%H:%M"), "minutes": float(r["minutes"])}
+        {
+            "time": pd.Timestamp(r["time"]).isoformat(),
+            "hour_label": pd.Timestamp(r["time"]).strftime("%H:%M"),
+            "minutes": float(r["minutes"]) if pd.notna(r["minutes"]) else None,
+            "observed": bool(r["observed"]) if "observed" in r.index else pd.notna(r["minutes"]),
+        }
         for _, r in replay["history"].iterrows()
     ]
 
@@ -278,6 +424,8 @@ async def api_traffic_replay(request: Request) -> Response:
         "distance_km": dist_km,
         "target_time": replay["target_time"].isoformat(),
         "origin_time": replay["origin_time"].isoformat(),
+        "timezone": replay.get("timezone", tz),
+        "horizon_minutes": replay.get("horizon_minutes"),
         "date": replay["target_time"].strftime("%Y-%m-%d"),
         "hour": int(replay["target_time"].hour),
         "day_of_week": int(replay["target_time"].day_of_week),
@@ -330,18 +478,21 @@ async def api_traffic_profile(request: Request) -> Response:
 
 
 async def api_traffic_forecast(request: Request) -> Response:
+    limited = _enforce_rate_limit(request, "traffic_forecast")
+    if limited is not None:
+        return limited
+
     adir = _artifacts_dir(request)
     bundle = _get_joblib(adir, "traffic_model")
     if bundle is None:
         return _json_error("Traffic model artifact is unavailable.", status_code=503)
 
     try:
-        payload = await request.json()
-    except (ValueError, json.JSONDecodeError):
-        return _json_error("Request body must be valid JSON.", status_code=400)
-
-    if not isinstance(payload, dict):
-        return _json_error("Request body must be a JSON object.", status_code=400)
+        payload = await _read_json_dict(request)
+    except _PayloadTooLargeError as exc:
+        return _json_error(str(exc), status_code=413)
+    except (ValueError, TypeError) as exc:
+        return _json_error(str(exc), status_code=400)
 
     route_code_in = str(payload.get("route_code", ""))
     route_dists = bundle.get("route_distances") or {}
@@ -353,7 +504,9 @@ async def api_traffic_forecast(request: Request) -> Response:
         raw_dist = 10.0
 
     try:
-        out = service.forecast_from_text(
+        out = await _run_in_inference_pool(
+            request,
+            service.forecast_from_text,
             bundle=bundle,
             route_code=route_code_in,
             durations_text=str(payload.get("durations_text", "")),
@@ -447,6 +600,10 @@ async def api_crash_metadata(request: Request) -> Response:
 
 
 async def api_crash_score(request: Request) -> Response:
+    limited = _enforce_rate_limit(request, "crash_score")
+    if limited is not None:
+        return limited
+
     adir = _artifacts_dir(request)
     bundle = _get_joblib(adir, "crash_model")
     c_res = _get_json(adir, "crash_results")
@@ -454,14 +611,20 @@ async def api_crash_score(request: Request) -> Response:
         return _json_error("Crash severity model artifact is unavailable.", status_code=503)
 
     try:
-        payload = await request.json()
-    except (ValueError, json.JSONDecodeError):
-        return _json_error("Request body must be valid JSON.", status_code=400)
-    if not isinstance(payload, dict):
-        return _json_error("Request body must be a JSON object.", status_code=400)
+        payload = await _read_json_dict(request)
+    except _PayloadTooLargeError as exc:
+        return _json_error(str(exc), status_code=413)
+    except (ValueError, TypeError) as exc:
+        return _json_error(str(exc), status_code=400)
 
     try:
-        out = service.score_crash(bundle, payload, top_drivers=int(payload.get("top_drivers", 6)))
+        out = await _run_in_inference_pool(
+            request,
+            service.score_crash,
+            bundle,
+            payload,
+            top_drivers=int(payload.get("top_drivers", 6)),
+        )
     except (ValueError, TypeError) as exc:
         return _json_error(str(exc), status_code=400)
 
@@ -606,10 +769,17 @@ async def api_not_found(request: Request) -> Response:
     return _json_error(f"Unknown API endpoint: {request.url.path}", status_code=404)
 
 
-def create_app(artifacts_dir: Path | None = None) -> Starlette:
+def create_app(
+    artifacts_dir: Path | None = None,
+    max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
+    inference_rate_limit: int = DEFAULT_INFERENCE_RATE_LIMIT,
+    inference_rate_window: float = DEFAULT_INFERENCE_RATE_WINDOW,
+    max_inference_workers: int = DEFAULT_INFERENCE_WORKERS,
+) -> Starlette:
     """Create the CityPulse Starlette ASGI application."""
     routes: list = [
         Route("/api/v1/health", api_health, methods=["GET"]),
+        Route("/api/v1/ready", api_ready, methods=["GET"]),
         Route("/api/v1/summary", api_summary, methods=["GET"]),
         Route("/api/v1/traffic/routes", api_traffic_routes, methods=["GET"]),
         Route("/api/v1/traffic/replay", api_traffic_replay, methods=["GET"]),
@@ -627,9 +797,27 @@ def create_app(artifacts_dir: Path | None = None) -> Starlette:
     for spa_path in ("/", "/traffic", "/crash-triage", "/stretches", "/help"):
         routes.append(Route(spa_path, serve_spa, methods=["GET"]))
 
-    app = Starlette(routes=routes)
+    @asynccontextmanager
+    async def _lifespan(app_instance: Starlette):
+        yield
+        executor = getattr(app_instance.state, "inference_executor", None)
+        if executor is not None:
+            executor.shutdown(wait=False, cancel_futures=True)
+            app_instance.state.inference_executor = None
+
+    app = Starlette(routes=routes, lifespan=_lifespan)
     if artifacts_dir is not None:
         app.state.artifacts_dir = artifacts_dir
+    app.state.max_body_bytes = int(max_body_bytes)
+    app.state.max_inference_workers = max(1, int(max_inference_workers))
+    app.state.rate_limiter = _SlidingWindowRateLimiter(
+        max_requests=inference_rate_limit,
+        window_seconds=inference_rate_window,
+    )
+    app.state.inference_executor = ThreadPoolExecutor(
+        max_workers=app.state.max_inference_workers,
+        thread_name_prefix="citypulse-infer",
+    )
     return app
 
 

@@ -7,7 +7,10 @@ import pandas as pd
 from . import crash_data as cd
 from . import explain
 from .evaluation import CLASS_EDGES, CLASS_NAMES
+from .traffic_data import DATA_TIMEZONE, normalize_local_timestamp
 from .traffic_features import build_features
+
+MISSING_DURATION_TOKENS = {"na", "n/a", "nan", "null", "none", "missing", "-"}
 
 NUMERIC_BOUNDS = {
     "hour": (0, 23),
@@ -58,8 +61,8 @@ def _to_float(value, field_msg: str) -> float:
         raise ValueError(field_msg) from exc
 
 
-def parse_durations_input(txt: str) -> list[float]:
-    """Parse comma-separated hourly travel times in minutes with clear error messages."""
+def parse_durations_input(txt: str) -> list[float | None]:
+    """Parse comma-separated hourly travel times in minutes (allowing explicit `na` gap markers)."""
     if not isinstance(txt, str) or not txt.strip():
         raise ValueError("enter at least 2 comma-separated travel times in minutes")
     raw_tokens = [tok.strip() for tok in txt.split(",")]
@@ -67,7 +70,13 @@ def parse_durations_input(txt: str) -> list[float]:
         raw_tokens = raw_tokens[:-1]
     if any(tok == "" for tok in raw_tokens):
         raise ValueError("remove empty entries between commas")
-    return [_to_float(tok, "durations must be comma-separated numbers (minutes)") for tok in raw_tokens]
+    parsed: list[float | None] = []
+    for tok in raw_tokens:
+        if tok.lower() in MISSING_DURATION_TOKENS:
+            parsed.append(None)
+        else:
+            parsed.append(_to_float(tok, "durations must be comma-separated numbers (minutes) or 'na' for missing hours"))
+    return parsed
 
 
 def forecast_traffic(
@@ -81,16 +90,28 @@ def forecast_traffic(
     """Forecast travel time `horizon` hours ahead with empirical 90% interval and local SHAP drivers.
 
     `durations`: recent hourly travel times in minutes, oldest first, last one observed at `last_hour`.
+    Missing hours may be represented as `None` / `NaN`, provided the final reading is observed.
     """
     if route_code not in bundle["routes"]:
         raise ValueError(f"unknown route {route_code!r}")
     if isinstance(durations, (str, bytes)) or not hasattr(durations, "__iter__"):
         raise ValueError("durations must be a sequence of numbers (minutes)")
-    vals = [_to_float(v, "durations must be numbers (minutes)") for v in durations]
+    vals: list[float] = []
+    for v in durations:
+        if v is None or (isinstance(v, float) and np.isnan(v)):
+            vals.append(float("nan"))
+        else:
+            num = _to_float(v, "durations must be numbers (minutes)")
+            if (not np.isfinite(num)) or num < 1 or num > 300:
+                raise ValueError("each duration must be between 1 and 300 minutes")
+            vals.append(num)
     if not (2 <= len(vals) <= 400):
         raise ValueError("provide between 2 and 400 hourly durations")
-    if any((not np.isfinite(v)) or v < 1 or v > 300 for v in vals):
-        raise ValueError("each duration must be between 1 and 300 minutes")
+    observed_count = sum(1 for v in vals if np.isfinite(v))
+    if observed_count < 2:
+        raise ValueError("provide at least 2 observed hourly durations")
+    if not np.isfinite(vals[-1]):
+        raise ValueError("the most recent hourly duration cannot be missing")
     dist = _to_float(distance_km, "distance_km must be a number")
     if not np.isfinite(dist) or not (0.5 <= dist <= 100.0):
         raise ValueError("distance must be between 0.5 and 100 km")
@@ -109,14 +130,8 @@ def forecast_traffic(
                 f"distance_km ({dist:.1f} km) is inconsistent with route {route_code!r} "
                 f"(typical {route_med:.1f} km; expected {lo_d:.1f}-{hi_d:.1f} km)"
             )
-    if not isinstance(last_hour, (str, pd.Timestamp)) or (isinstance(last_hour, str) and not last_hour.strip()):
-        raise ValueError("last_hour must be a valid timestamp string or Timestamp")
-    try:
-        end = pd.Timestamp(last_hour).floor("h")
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"invalid timestamp {last_hour!r}") from exc
-    if pd.isna(end):
-        raise ValueError(f"invalid timestamp {last_hour!r}")
+    tz = str(bundle.get("timezone", DATA_TIMEZONE))
+    end = normalize_local_timestamp(last_hour, tz=tz)
 
     idx = pd.date_range(end=end, periods=len(vals), freq="h")
     frame = pd.DataFrame({"hour": idx, "duration": vals, "distance": dist, "route_code": route_code})
@@ -151,7 +166,7 @@ def forecast_traffic(
             else " Accuracy is lower than the full-lag benchmark because longer seasonal lags are unavailable."
         )
         partial_warning = (
-            f"Partial-lag mode ({len(vals)} of 168 hourly readings supplied; missing {missing_txt} lags).{mae_note}"
+            f"Partial-lag mode ({len(vals)} of 168 hourly slots supplied, {observed_count} observed; missing {missing_txt} lags).{mae_note}"
         )
 
     return {
@@ -160,7 +175,9 @@ def forecast_traffic(
         "congestion_class": CLASS_NAMES[cls],
         "delay_index": delay,
         "target_time": str(end + pd.Timedelta(hours=bundle["horizon"])),
+        "timezone": tz,
         "n_lags_supplied": len(vals),
+        "n_observed_readings": observed_count,
         "has_full_lags": has_full,
         "lag_tier": tier_label,
         "expected_mae_minutes": expected_mae,
@@ -233,6 +250,7 @@ def predict_fatal_risk(bundle: dict, inputs: dict, top_drivers: int = 5) -> dict
         top_k=top_drivers,
         background=bundle.get("shap_background"),
     )
+    shap_base = explain.crash_shap_base_probability(bundle["fatal_model"], bundle.get("shap_background"))
 
     threshold = float(bundle["threshold"])
     return {
@@ -243,5 +261,7 @@ def predict_fatal_risk(bundle: dict, inputs: dict, top_drivers: int = 5) -> dict
         "alert": bool(p_fatal >= threshold),
         "threshold": threshold,
         "section": section,
+        "shap_base_probability": shap_base,
+        "shap_space": "calibrated_probability",
         "drivers": drivers,
     }

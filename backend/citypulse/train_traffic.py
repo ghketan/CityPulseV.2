@@ -24,8 +24,20 @@ from . import evaluation as ev
 from . import explain
 from .paths import ARTIFACTS, SEED, TRAFFIC_CSV
 from .splits import final_split, rolling_origin_folds
-from .traffic_data import clean, data_quality_report, load_raw, load_routes, to_hourly
-from .traffic_features import FEATURES, HORIZON, LAGS, build_features
+from .traffic_data import (
+    DATA_TIMEZONE,
+    clean,
+    data_quality_report,
+    load_raw,
+    load_routes,
+    to_hourly,
+)
+from .traffic_features import (
+    FEATURES,
+    HORIZON,
+    TARGET_MAX_DELAY_MINUTES,
+    build_features,
+)
 
 NUMERIC = [f for f in FEATURES if f != "route_id"]
 ROUTE_CAT_IDX = [FEATURES.index("route_id")]
@@ -154,7 +166,7 @@ def save_traffic_profile(csv_path=TRAFFIC_CSV, out_path=ARTIFACTS / "traffic_pro
     raw = load_raw(csv_path)
     cleaned, _ = clean(raw)
     hourly = to_hourly(cleaned)
-    feats = build_features(hourly)
+    feats = build_features(hourly, raw_df=cleaned)
     dev, _, _ = final_split(feats, test_days=56)
     prof = build_traffic_profile(dev)
     out_path.parent.mkdir(exist_ok=True, parents=True)
@@ -162,25 +174,27 @@ def save_traffic_profile(csv_path=TRAFFIC_CSV, out_path=ARTIFACTS / "traffic_pro
     return prof
 
 
-def _partial_lag_validation(model, val_df: pd.DataFrame, features: list[str], y_val: np.ndarray) -> tuple[dict, dict, dict]:
-    """Compute validation-only 90% residual intervals and MAE when fewer than 168 hourly lags are supplied."""
+def _partial_lag_validation(
+    model,
+    hourly: pd.DataFrame,
+    cleaned: pd.DataFrame,
+    val_df: pd.DataFrame,
+    features: list[str],
+    y_val: np.ndarray,
+) -> tuple[dict, dict, dict]:
+    """Compute validation-only 90% residual intervals and MAE from genuinely truncated `k`-hour histories.
+
+    Recomputes lag and rolling features using `max_history_hours=k` so short-history validation rows
+    match the exact feature values produced by `predict.forecast_traffic` when `k` readings are supplied.
+    """
     intervals: dict[str, list[float]] = {}
     maes: dict[str, float] = {}
     summary: dict[str, dict] = {}
+    val_keys = val_df[["route_code", "origin"]].reset_index(drop=True)
     for k in (2, 6, 12, 24, 168):
-        X = val_df[features].copy()
-        for lag in LAGS:
-            if lag >= k:
-                X[f"dur_lag_{lag}"] = np.nan
-        if k < 24:
-            X["dur_same_hour_yesterday"] = np.nan
-        if k < 168:
-            X["dur_same_hour_last_week"] = np.nan
-        if k < 3:
-            X["roll_mean_6"] = np.nan
-            X["roll_std_6"] = np.nan
-        if k < 12:
-            X["roll_mean_24"] = np.nan
+        trunc = build_features(hourly, horizon=HORIZON, require_target=True, raw_df=cleaned, max_history_hours=k)
+        aligned = val_keys.merge(trunc[["route_code", "origin", *features]], on=["route_code", "origin"], how="left")
+        X = aligned[features]
         pk = model.predict(X)
         resid = y_val - pk
         q_lo, q_hi = np.percentile(resid, [5, 95])
@@ -197,17 +211,14 @@ def _partial_lag_validation(model, val_df: pd.DataFrame, features: list[str], y_
 
 
 def _weather_ablation(cleaned: pd.DataFrame, feats: pd.DataFrame, folds: list, params: dict) -> dict | None:
-    """Test whether origin-hour weather features improve 4-fold dev rolling-origin CV (strictly past-looking)."""
+    """Test whether origin-timestamp weather features improve 4-fold dev rolling-origin CV (strictly past-looking)."""
     if not {"temp", "humidity", "aqi"}.issubset(cleaned.columns):
         return None
-    d = cleaned.copy()
-    d["hour"] = d["ts"].dt.round("h")
-    d["offset"] = (d["ts"] - d["hour"]).abs()
-    d = d.sort_values(["route_code", "hour", "offset"]).drop_duplicates(["route_code", "hour"])
+    d = cleaned.sort_values(["route_code", "ts"]).drop_duplicates(["route_code", "ts"], keep="last").copy()
     d["is_rain"] = d["rsi_flag"].notna().astype(float) if "rsi_flag" in d.columns else np.nan
     d.loc[d["temp"].isna() & (d["rsi_flag"].isna() if "rsi_flag" in d.columns else True), "is_rain"] = np.nan
-    wx = d[["route_code", "hour", "temp", "humidity", "aqi", "is_rain"]]
-    merged = feats.merge(wx, left_on=["route_code", "origin"], right_on=["route_code", "hour"], how="left").drop(columns=["hour"])
+    wx = d[["route_code", "ts", "temp", "humidity", "aqi", "is_rain"]].rename(columns={"ts": "origin"})
+    merged = feats.merge(wx, on=["route_code", "origin"], how="left")
     dev_w, test_w, _ = final_split(merged, test_days=56)
     dev_w = dev_w.reset_index(drop=True)
     w_feats = FEATURES + ["temp", "humidity", "aqi", "is_rain"]
@@ -243,9 +254,21 @@ def main():
     cleaned, creport = clean(raw)
     hourly = to_hourly(cleaned)
     quality = data_quality_report(raw, hourly, creport)
-    feats = build_features(hourly)
+    feats = build_features(hourly, raw_df=cleaned)
+    # Verify strict causality: every origin reading was observed at or before its grid hour,
+    # and every realized target was observed strictly >= HORIZON hours after origin.
+    assert bool((feats["origin"] <= feats["grid_hour"]).all()), "origin observation occurred after grid hour"
+    assert bool((feats["target_time"] >= feats["origin"] + pd.Timedelta(hours=HORIZON)).all()), "target before horizon"
     dev, test, test_start = final_split(feats, test_days=56)
     dev = dev.reset_index(drop=True)
+    quality.update({
+        "timezone": DATA_TIMEZONE,
+        "strict_causal_cutoff": True,
+        "target_max_delay_minutes": TARGET_MAX_DELAY_MINUTES,
+        "test_horizon_minutes_min": round(float(test["horizon_minutes"].min()), 2),
+        "test_horizon_minutes_median": round(float(test["horizon_minutes"].median()), 2),
+        "test_horizon_minutes_max": round(float(test["horizon_minutes"].max()), 2),
+    })
     print(f"rows: features={len(feats)} dev={len(dev)} test={len(test)}; test starts after {test_start}")
 
     # ---- model selection on rolling-origin folds inside dev (test block untouched) ----
@@ -332,7 +355,7 @@ def main():
     q_lo, q_hi = np.percentile(resid, [5, 95])
     cover = float(np.mean((y >= preds[served_name] + q_lo) & (y <= preds[served_name] + q_hi)))
     partial_intervals, partial_maes, partial_val_summary = _partial_lag_validation(
-        val_model, dev.loc[va_i], FEATURES, y_val
+        val_model, hourly, cleaned, dev.loc[va_i], FEATURES, y_val
     )
     weather_ablation = _weather_ablation(cleaned, feats, folds, best["lightgbm_l1_cat"])
 
@@ -348,6 +371,7 @@ def main():
     results = {
         "task": "1-hour-ahead travel-time forecast (Google Maps estimates, Bangalore, 13 routes)",
         "horizon_hours": HORIZON,
+        "timezone": DATA_TIMEZONE,
         "served_model": served_name,
         "data_quality": quality,
         "split": {"final_test_start_exclusive": str(test_start), "n_dev": len(dev), "n_test": len(test),
@@ -379,12 +403,17 @@ def main():
                  "partial_lag_intervals": partial_intervals,
                  "partial_lag_mae": partial_maes,
                  "routes": sorted(hourly["route_code"].unique()),
-                 "horizon": HORIZON}, ARTIFACTS / "traffic_model.joblib")
-    out = test[["route_code", "origin", "target_time", "target"]].copy()
+                 "horizon": HORIZON,
+                 "timezone": DATA_TIMEZONE}, ARTIFACTS / "traffic_model.joblib")
+    out = test[["route_code", "origin", "target_time", "horizon_minutes", "target", *FEATURES]].copy()
     for m in ("persistence", "typical_by_hour", "lightgbm", "lightgbm_l1", "lightgbm_l1_cat", "hist_gbm_l1", "ensemble_l1"):
         out[m] = preds[m]
     out["served"] = preds[served_name]
     out.to_csv(ARTIFACTS / "traffic_test_predictions.csv", index=False)
+    replay_hist = hourly[hourly["hour"] >= test_start - pd.Timedelta(days=8)][
+        ["route_code", "hour", "obs_ts", "duration", "distance"]
+    ].copy()
+    replay_hist.to_csv(ARTIFACTS / "traffic_replay_history.csv", index=False)
     routes = load_routes().copy()
     routes["median_distance_km"] = routes["route_code"].map(route_distances)
     routes.to_csv(ARTIFACTS / "routes.csv", index=False)

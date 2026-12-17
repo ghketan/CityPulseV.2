@@ -56,8 +56,20 @@ function closeMobileDrawer() {
 }
 
 let renderSeq = 0;
-async function dispatchRoute() {
+let activeRenderController = null;
+
+export async function dispatchRoute() {
   const seq = ++renderSeq;
+  if (activeRenderController) {
+    activeRenderController.abort();
+  }
+  const controller = new AbortController();
+  activeRenderController = controller;
+  const ctx = {
+    signal: controller.signal,
+    isStale: () => seq !== renderSeq || controller.signal.aborted,
+  };
+
   const pathname = ROUTES[window.location.pathname] ? window.location.pathname : '/';
   const params = getQueryParams();
   if (params.get('mode') === 'expert' && !AppState.expert) {
@@ -75,8 +87,13 @@ async function dispatchRoute() {
   window.scrollTo({ top: 0, behavior: 'auto' });
 
   const renderFn = ROUTES[pathname] || renderHome;
-  await renderFn(view);
-  if (seq !== renderSeq) return;
+  try {
+    await renderFn(view, ctx);
+  } catch (err) {
+    if (err?.name === 'AbortError' || ctx.isStale()) return;
+    throw err;
+  }
+  if (ctx.isStale()) return;
   view.querySelectorAll('.expert-only').forEach((el) => el.classList.toggle('hidden', !AppState.expert));
 }
 

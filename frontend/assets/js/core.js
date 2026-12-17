@@ -89,11 +89,11 @@ export function formatBoldMarkdown(text) {
   return safe.replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold text-light-on-surface dark:text-dark-on-surface">$1</strong>');
 }
 
-export async function apiGet(url, { useCache = true } = {}) {
+export async function apiGet(url, { useCache = true, signal } = {}) {
   if (useCache && AppState.cache.has(url)) {
     return AppState.cache.get(url);
   }
-  const resp = await fetch(url, { headers: { Accept: 'application/json' } });
+  const resp = await fetch(url, { headers: { Accept: 'application/json' }, signal });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
     const err = new Error(data.error || `Request failed (${resp.status})`);
@@ -105,11 +105,12 @@ export async function apiGet(url, { useCache = true } = {}) {
   return data;
 }
 
-export async function apiPost(url, body) {
+export async function apiPost(url, body, { signal } = {}) {
   const resp = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(body),
+    signal,
   });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {

@@ -15,6 +15,7 @@ from .paths import RAW
 
 TRAFFIC_COMMIT = "fcdb9001d352b720491388d8c7b0cc2204f343f5"
 ZENODO_CRASH_MD5 = "df9dba0e687504a4f00082e35c89f8a2"
+TRACKED_CHECKSUMS_FILE = Path(__file__).resolve().with_name("CHECKSUMS.sha256")
 
 SOURCES = {
     "csv-traffic-bangalore.csv": (
@@ -49,9 +50,20 @@ def parse_checksums(path: Path) -> dict[str, str]:
     return out
 
 
-def verify_raw(raw_dir: Path = RAW) -> dict[str, dict]:
-    """Verify presence, SHA-256 (from CHECKSUMS.sha256), and Zenodo MD5 for raw dataset files."""
-    expected_sha = parse_checksums(raw_dir / "CHECKSUMS.sha256")
+def resolve_checksums_path(raw_dir: Path = RAW, checksums_path: Path | None = None) -> Path:
+    """Resolve the checksum manifest: explicit path, then `raw_dir/CHECKSUMS.sha256`, then tracked package manifest."""
+    if checksums_path is not None:
+        return Path(checksums_path)
+    local_manifest = raw_dir / "CHECKSUMS.sha256"
+    if local_manifest.exists():
+        return local_manifest
+    return TRACKED_CHECKSUMS_FILE
+
+
+def verify_raw(raw_dir: Path = RAW, checksums_path: Path | None = None) -> dict[str, dict]:
+    """Verify presence, expected SHA-256 (never passing when expected hash is absent), and Zenodo MD5."""
+    manifest = resolve_checksums_path(raw_dir, checksums_path)
+    expected_sha = parse_checksums(manifest)
     report: dict[str, dict] = {}
     for name in SOURCES:
         p = raw_dir / name
@@ -59,19 +71,30 @@ def verify_raw(raw_dir: Path = RAW) -> dict[str, dict]:
             report[name] = {"exists": False, "ok": False, "reason": "missing"}
             continue
         sha = file_hash(p, "sha256")
-        sha_ok = (expected_sha[name] == sha) if name in expected_sha else True
+        expected = expected_sha.get(name)
+        sha_ok = bool(expected is not None and expected == sha)
         md5_ok = True
         md5_val = None
         if name == "Accdataset_hk_PS_BAEL_Combined.csv":
             md5_val = file_hash(p, "md5")
             md5_ok = md5_val == ZENODO_CRASH_MD5
+        reason = None
+        if expected is None:
+            reason = "missing_expected_sha256"
+        elif not sha_ok:
+            reason = "sha256_mismatch"
+        elif not md5_ok:
+            reason = "md5_mismatch"
         report[name] = {
             "exists": True,
             "sha256": sha,
+            "expected_sha256": expected,
             "sha256_ok": sha_ok,
             "md5": md5_val,
             "md5_ok": md5_ok,
             "ok": bool(sha_ok and md5_ok),
+            "reason": reason,
+            "manifest": str(manifest),
         }
     return report
 

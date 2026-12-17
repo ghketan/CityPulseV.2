@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import socket
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -9,6 +10,8 @@ from urllib.parse import urlencode
 import anyio
 import pytest
 from citypulse import api, service
+
+import run as launcher
 
 
 def _asgi_request(
@@ -119,12 +122,34 @@ def test_missing_artifacts_return_clean_unavailable_responses(tmp_path: Path) ->
     status, health = _get_json(app, "/api/v1/health")
     assert status == 200
     assert health["all_ready"] is False
-    assert len(health["missing_artifacts"]) >= 6
+    assert len(health["missing_artifacts"]) >= 7
+
+    ready_status, ready_payload = _get_json(app, "/api/v1/ready")
+    assert ready_status == 503
+    assert ready_payload["all_ready"] is False
 
     for endpoint in ("/api/v1/traffic/routes", "/api/v1/traffic/profile", "/api/v1/crash/metadata", "/api/v1/hotspots/nh9"):
         st, payload = _get_json(app, endpoint)
         assert st == 503
         assert "error" in payload
+
+
+def test_ready_endpoint_rejects_corrupt_bundle_and_missing_profile(tmp_path: Path) -> None:
+    import joblib
+
+    (tmp_path / "traffic_results.json").write_text('{"served_model": "lgb", "final_test": {}}', encoding="utf-8")
+    joblib.dump({}, tmp_path / "traffic_model.joblib")
+    (tmp_path / "traffic_test_predictions.csv").write_text(
+        "route_code,origin,target_time,target\nR1,2026-11-01 10:00:00,2026-11-01 11:00:00,20\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "routes.csv").write_text("route_code,label_short,label_full\nR1,Short,Full\n", encoding="utf-8")
+    app = api.create_app(artifacts_dir=tmp_path)
+    st, payload = _get_json(app, "/api/v1/ready")
+    assert st == 503
+    assert payload["traffic_ready"] is False
+    assert "traffic_model.joblib" in payload["invalid_artifacts"]
+    assert "traffic_profile.csv" in payload["missing_artifacts"]
 
 
 def test_unknown_api_route_returns_404() -> None:
@@ -143,6 +168,10 @@ def test_live_api_summary_and_traffic_endpoints() -> None:
     assert summary["health"]["all_ready"] is True
     assert summary["n_routes"] == 13
 
+    st_ready, ready = _get_json(app, "/api/v1/ready")
+    assert st_ready == 200
+    assert ready["all_ready"] is True
+
     st, rdata = _get_json(app, "/api/v1/traffic/routes")
     assert st == 200
     assert len(rdata["routes"]) == 13
@@ -155,6 +184,27 @@ def test_live_api_summary_and_traffic_endpoints() -> None:
     assert isinstance(replay["recent_durations_168h"], list) and len(replay["recent_durations_168h"]) >= 2
     assert len(replay["why_sentences"]) >= 1
     assert len(replay["drivers"]) >= 1
+
+    # Explicit IST (+05:30) and UTC (Z) timestamps on non-exact minutes must normalize cleanly without TypeError.
+    date_part = replay["date"]
+    hr = int(replay["hour"])
+    st_tz, rep_tz = _get_json(
+        app,
+        "/api/v1/traffic/replay",
+        urlencode({"route_code": first["route_code"], "target_time": f"{date_part}T{hr:02d}:00:00+05:30"}),
+    )
+    assert st_tz == 200
+    assert rep_tz["target_time"] == replay["target_time"]
+
+    import pandas as pd
+    utc_iso = pd.Timestamp(replay["target_time"], tz="Asia/Kolkata").tz_convert("UTC").isoformat().replace("+00:00", "Z")
+    st_utc, rep_utc = _get_json(
+        app,
+        "/api/v1/traffic/replay",
+        urlencode({"route_code": first["route_code"], "target_time": utc_iso}),
+    )
+    assert st_utc == 200
+    assert rep_utc["target_time"] == replay["target_time"]
 
     st, prof = _get_json(app, "/api/v1/traffic/profile", urlencode({"route_code": first["route_code"]}))
     assert st == 200
@@ -231,3 +281,38 @@ def test_live_api_crash_metadata_presets_and_hotspots() -> None:
 
     st_404, _ = _get_json(app, "/api/v1/hotspots/nh99")
     assert st_404 == 404
+
+
+def test_launcher_finds_next_free_port_when_busy() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as blocker:
+        blocker.bind(("127.0.0.1", 0))
+        blocker.listen(1)
+        busy_port = blocker.getsockname()[1]
+
+        chosen = launcher.find_available_port("127.0.0.1", busy_port)
+        assert chosen is not None
+        assert chosen > busy_port
+
+
+@pytest.mark.skipif(not service.health_status()["all_ready"], reason="Trained artifacts required")
+def test_inference_body_limit_and_rate_limiting() -> None:
+    app = api.create_app(max_body_bytes=256, inference_rate_limit=2, inference_rate_window=60.0)
+    # Oversized JSON payload must fail with 413 before parsing.
+    st_big, err_big = _post_json(
+        app,
+        "/api/v1/traffic/forecast",
+        {"route_code": "R", "durations_text": "20," * 200},
+    )
+    assert st_big == 413
+    assert "limit" in err_big["error"].lower()
+
+    # Rate limiter triggers 429 with Retry-After header after limit is exhausted.
+    st1, _ = _post_json(app, "/api/v1/traffic/forecast", {"route_code": "BAD", "durations_text": "20, 21"})
+    assert st1 == 400
+    st2, hdrs2, body2 = _asgi_request(
+        app, "POST", "/api/v1/traffic/forecast", json_body={"route_code": "BAD", "durations_text": "20, 21"}
+    )
+    assert st2 == 429
+    assert "retry-after" in hdrs2
+    assert "rate limit" in json.loads(body2.decode("utf-8"))["error"].lower()
+
